@@ -3,6 +3,9 @@ import fs from "node:fs";
 const util = fs.readFileSync("public/vendor/crimson-loong/00_util.js", "utf8");
 const sdf = fs.readFileSync("public/vendor/crimson-loong/10_sdf.js", "utf8");
 const dlook = fs.readFileSync("public/vendor/crimson-loong/58_dlook.js", "utf8");
+const body = fs.readFileSync("scripts/loong-body.js", "utf8");
+const guidance = fs.readFileSync("scripts/loong-guidance.js", "utf8");
+const wake = fs.readFileSync("scripts/loong-wake.js", "utf8");
 
 const shim = `
 // Clean zero-side-effect GLSL shim (does NOT mutate global THREE.ShaderChunk or Material.prototype)
@@ -77,56 +80,56 @@ function patch(mat, fn, key) {
 `;
 
 const adapter = `
-// Custom White-Gold Celestial Loong palette inspired by the user's reference artwork
+// Linear RGB for the map's moonlit jade and gilt palette
 DragonLook.PAL.whiteGold = {
   name: "whiteGold",
-  HS: 2.55,
+  HS: 5.45,
   seed: 20261225,
   env: 1.0,
-  body: [0.90, 0.87, 0.80],
-  deep: [0.64, 0.56, 0.44],
-  flank: [0.94, 0.90, 0.82],
-  belly: [0.96, 0.84, 0.56],
-  crest: [0.94, 0.72, 0.28],
-  skin: [0.58, 0.48, 0.38],
+  body: [1.08, 1.06, 0.92],
+  deep: [0.14, 0.43, 0.45],
+  flank: [0.65, 0.84, 0.82],
+  belly: [1.12, 0.76, 0.35],
+  crest: [1.52, 0.60, 0.09],
+  skin: [0.19, 0.095, 0.046],
   pit: [0.06, 0.03, 0.02],
-  lid: [0.88, 0.82, 0.70],
+  lid: [0.31, 0.13, 0.035],
   mouth: [0.34, 0.06, 0.08],
   gum: [0.54, 0.16, 0.18],
   tongue: [0.76, 0.20, 0.22],
   ivory: [0.98, 0.94, 0.84],
   ivoryRoot: [0.68, 0.52, 0.34],
   ivoryEmis: [0.08, 0.05, 0.02],
-  horn0: [0.58, 0.38, 0.12],
-  horn1: [1.0, 0.82, 0.42],
-  claw: [0.46, 0.32, 0.14],
-  clawTip: [0.96, 0.82, 0.48],
-  groove: [0.46, 0.38, 0.28],
-  accent: [1.0, 0.84, 0.44, 0.38],
-  rim: [1.0, 0.84, 0.42, 0.62],
-  ember: [3.2, 1.9, 0.55],
+  horn0: [0.50, 0.16, 0.026],
+  horn1: [2.35, 1.28, 0.33],
+  claw: [1.52, 0.63, 0.11],
+  clawTip: [1.86, 1.22, 0.53],
+  groove: [0.19, 0.33, 0.33],
+  accent: [1.22, 0.68, 0.20, 0.39],
+  rim: [1.24, 0.62, 0.19, 0.58],
+  ember: [0.75, 0.36, 0.09],
   flesh: [1.8, 0.9, 0.25],
-  self: [0.22, 0.18, 0.12],
-  pearl: [1.0, 0.86, 0.48, 0.42],
-  mane: [[0.72, 0.54, 0.24], [0.98, 0.88, 0.64], [1.0, 0.97, 0.90]],
-  maneEmis: 0.16,
-  maneRim: [0.40, 0.28, 0.12],
-  maneSelf: [0.28, 0.22, 0.14],
+  self: [0.17, 0.16, 0.12],
+  pearl: [0.32, 0.85, 0.98, 0.45],
+  mane: [[0.32, 0.082, 0.009], [1.42, 0.55, 0.088], [1.70, 1.26, 0.58]],
+  maneEmis: 0.26,
+  maneRim: [0.39, 0.18, 0.04],
+  maneSelf: [0.32, 0.24, 0.10],
   maneSpec: 0.048,
   maneThru: 0.22,
-  maneLen: 1.32,
-  maneHang: 0.94,
-  frill: [[0.62, 0.42, 0.16], [0.96, 0.78, 0.38], [1.0, 0.95, 0.82]],
+  maneLen: 1.19,
+  maneHang: 0.72,
+  frill: [[0.05, 0.24, 0.24], [0.20, 0.75, 0.64], [1.35, 0.89, 0.32]],
   frillEmis: 0.12,
   frillSelf: [0.16, 0.12, 0.06],
   frillThru: 0.72,
-  hornSelf: [0.18, 0.12, 0.04],
-  eye: [[0.92, 0.34, 0.04], [1.0, 0.78, 0.22]],
-  eyeRing: [1.0, 0.92, 0.62],
+  hornSelf: [0.29, 0.23, 0.10],
+  eye: [[0.004, 0.28, 0.22], [0.10, 1.28, 0.66]],
+  eyeRing: [1.0, 0.62, 0.13],
   sclera: [0.12, 0.05, 0.02],
-  whisker: [0.96, 0.74, 0.30],
-  whiskerTip: [1.0, 0.95, 0.78],
-  whiskerEmis: [0.26, 0.16, 0.06],
+  whisker: [1.50, 0.63, 0.09],
+  whiskerTip: [1.84, 1.44, 0.64],
+  whiskerEmis: [0.62, 0.29, 0.05],
   fire: [6.0, 3.8, 1.0],
   fireCharge: [2.2, 1.2, 0.25],
   wetDark: 0.68,
@@ -134,280 +137,253 @@ DragonLook.PAL.whiteGold = {
 };
 
 window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName) {
-  const pal = DragonLook.PAL[paletteName || "whiteGold"] || DragonLook.PAL.whiteGold;
-  const LEN = 148;
-  const RMAX = 3.72;
-  const NS = 180;
-  const NR = 24;
-  const K = RMAX / 3.6;
-  const kA = 172 / LEN;
-
+  const pal = DragonLook.PAL[paletteName] || DragonLook.PAL.whiteGold;
+  // Scale the rig in place. Orbit and camera inputs stay in map units.
+  const size = 1.25;
+  const LEN = 218, NS = 320, step = LEN / NS;
+  // Neck, shoulders, waist, hips and the tapered core of the tail fan.
+  const radius = keyed([
+    [0, 3.75], [14, 3.25], [32, 4.6], [68, 4.05], [94, 3.68],
+    [122, 4.1], [165, 2.95], [193, 1.76], [216, 0.4], [LEN, 0.04],
+  ]);
   const look = DragonLook.make(pal);
   const group = new THREE.Group();
   group.name = "crimson-loong-engine";
-
-  const RC = new Float64Array(NR + 1);
-  const RS = new Float64Array(NR + 1);
-  const RW = new Float64Array(NR + 1);
-  for (let j = 0; j <= NR; j++) {
-    const phi = (j / NR) * TAU;
-    const s = Math.sin(phi);
-    RC[j] = Math.cos(phi);
-    RS[j] = s;
-    RW[j] = s > 0 ? 0.97 + 0.10 * Math.pow(s, 6) : 0.84;
-  }
-  const rProf0 = keyedLin([
-    [0, 0.64], [5, 0.68], [15, 1.0], [38, 1.0], [100, 0.88], [138, 0.56], [160, 0.24], [169, 0.07], [172, 0.02],
-  ]);
-  const rProf = a => rProf0(a * kA);
-  const aOf = i => (LEN * i) / NS;
-
-  const nv = (NS + 1) * (NR + 1);
-  const uv = new Float32Array(nv * 2);
-  const col = new Float32Array(nv * 3);
-  const aK = new Float32Array(nv);
-  const idx = [];
-  const c = [0, 0, 0];
-  let o = 0;
-  for (let i = 0; i <= NS; i++) {
-    for (let j = 0; j <= NR; j++, o++) {
-      const phi = (j / NR) * TAU;
-      const a = aOf(i);
-      uv[o * 2] = a;
-      uv[o * 2 + 1] = j / NR;
-      aK[o] = look.bodyColor(a, phi, LEN, c);
-      col[o * 3] = c[0];
-      col[o * 3 + 1] = c[1];
-      col[o * 3 + 2] = c[2];
-      if (i < NS && j < NR) {
-        const p0 = i * (NR + 1) + j;
-        const p1 = p0 + NR + 1;
-        idx.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1);
-      }
-    }
-  }
-  const bodyGeo = new THREE.BufferGeometry();
-  for (const [n, sz] of [["position", 3], ["normal", 3], ["aT", 3]]) {
-    const at = new THREE.BufferAttribute(new Float32Array(nv * sz), sz);
-    at.setUsage(THREE.DynamicDrawUsage);
-    bodyGeo.setAttribute(n, at);
-  }
-  bodyGeo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-  bodyGeo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  bodyGeo.setAttribute("aK", new THREE.BufferAttribute(aK, 1));
-  bodyGeo.setIndex(idx);
-  const bodyMesh = new THREE.Mesh(bodyGeo, look.bodyMat);
-  bodyMesh.frustumCulled = false;
-  group.add(bodyMesh);
-
-  const headG = look.head.group;
-  group.add(headG);
-  for (const w of look.head.world) group.add(w);
+  group.scale.setScalar(size);
+  const phase = { value: 0 };
+  const { mesh, frames } = makeLoongBody(LEN, NS, radius, pal.seed, phase);
+  const spine = frames.image.data;
+  const head = look.head.group;
+  const guide = makeLoongGuidance(spine, step, NS);
+  const gaze = new THREE.Vector3();
+  let lastTime = 0, offset = 0, yaw = 0, pitch = 0;
+  head.add(makeBrowJewel(DragonLook.HS0));
+  group.add(mesh, head, ...look.head.world);
 
   const legs = [];
-  for (const [a, side] of [[23 / kA, 1], [23 / kA, -1], [86 / kA, 1], [86 / kA, -1]]) {
-    const me = new THREE.Mesh(side > 0 ? look.leg.right : look.leg.left, look.leg.mat);
-    me.frustumCulled = false;
-    me.matrixAutoUpdate = false;
-    legs.push({ a, side, me, ph: a * 0.3 + side });
-    group.add(me);
+  for (const a of [33, 122]) {
+    for (const side of [1, -1]) {
+      const limb = new THREE.Mesh(side > 0 ? look.leg.right : look.leg.left, look.leg.mat);
+      legs.push({ a, side, limb });
+      group.add(limb);
+    }
   }
 
-  const maneList = [];
-  const r = rng(pal.seed);
-  for (let a = 3.5; a < LEN - 1.5; a += 0.65) {
-    const tail = sm(LEN - 26, LEN - 3, a);
-    const n = tail > 0.3 ? 3 : 2;
-    for (let k = 0; k < n; k++) {
-      maneList.push({
-        a: a + r() * 0.45,
-        phi: Math.PI / 2 + (r() - 0.5) * (0.42 + tail * 2.5),
-        len: (lerp(4.6, 2.5, sm(3, 40, a)) + tail * 4.5) * (0.72 + r() * 0.55) * K,
-        w: (1.0 + r() * 0.75) * K,
-        lean: 0.55 + r() * 0.5 + tail * 0.6,
-        ph: r(),
+  const locks = [], random = rng(pal.seed);
+  for (let a = 7; a < LEN - 5; a += 1.25) {
+    const tail = sm(LEN - 38, LEN - 8, a);
+    for (const side of [-1, 1]) {
+      locks.push({
+        a: a + random() * 0.7,
+        phi: Math.PI / 2 + side * (0.12 + random() * (0.3 + tail * 2.5)),
+        length: (lerp(14, 5.4, sm(8, 45, a)) + tail * 12) * (0.8 + random() * 0.5),
+        width: 1.3 + random() * 1.1,
+        phase: random(),
       });
     }
   }
-  const mg = look.mane.geo;
-  const mph = new Float32Array(maneList.length);
-  maneList.forEach((m, i) => (mph[i] = m.ph));
-  mg.setAttribute("aPh", new THREE.InstancedBufferAttribute(mph, 1));
-  const maneMesh = new THREE.InstancedMesh(mg, look.mane.mat, maneList.length);
-  maneMesh.frustumCulled = false;
-  group.add(maneMesh);
+  // The elbow tufts share the crest draw call. Keep their local rest
+  // transforms so the hair follows both the shoulder and the wrist swing.
+  const tufts = [];
+  const tuft = new THREE.Object3D();
+  for (const { side, limb } of legs) {
+    for (let i = 0; i < 7; i++) {
+      const f = i / 6;
+      tuft.position.set(side * (1.75 + 0.7 * random()), -2.1 - f * 2.3, -1.45 + 0.35 * random());
+      tuft.rotation.set(-0.65 - 0.62 * f, -side * 0.20, -side * 0.52);
+      tuft.scale.set(0.72, 2.65 + 1.45 * random(), 0.72);
+      tuft.updateMatrix();
+      tufts.push({ limb, local: tuft.matrix.clone(), phase: random() });
+    }
+  }
+  const hair = look.mane.geo;
+  hair.setAttribute("aPh", new THREE.InstancedBufferAttribute(Float32Array.from([...locks, ...tufts], m => m.phase), 1));
+  const mane = new THREE.InstancedMesh(hair, look.mane.mat, locks.length + tufts.length);
+  mane.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(mane);
+  const effects = makeLoongWake(group, frames, pal.seed);
 
-  // Override shared uniforms cleanly so hair/whisker widths scale cleanly for our diorama camera
-  DragonLook.SH.pxk.value = 0.0025;
-
-  const C = new Float32Array((NS + 1) * 3);
-  const Tt = new Float32Array((NS + 1) * 3);
-  const Nn = new Float32Array((NS + 1) * 3);
-  const Bb = new Float32Array((NS + 1) * 3);
-
-  function orbitPt(s, t, out) {
-    const ang = s * 0.0155;
-    const rx = 128 + Math.sin(ang * 2.0 + t * 0.14) * 10;
-    const rz = 82 + Math.cos(ang * 3.0 - t * 0.1) * 9;
-    const x = Math.cos(ang) * rx - 8;
-    const z = Math.sin(ang) * rz;
-    const y = 36 + Math.sin(ang * 2.0 + 0.5) * 13 + Math.sin(s * 0.095 - t * 2.4) * 6.5;
-    return out.set(x, y, z);
+  // Alternate between a long glide and a short climb. Sample the same
+  // gesture progressively later down the spine, keeping its length fixed.
+  const beatAt = t => 0.76 * t - 1.38;
+  const surgeAt = beat => (0.5 + 0.5 * Math.cos(beat)) ** 4;
+  function bearing(t) {
+    const beat = beatAt(t);
+    return 0.92 + offset + 0.235 * t + 0.11 * Math.sin(beat) + 0.012 * Math.sin(2 * beat);
+  }
+  function orbit(angle, t, lag, out) {
+    const bankWave = 1.87 * t - 6.1 * lag;
+    const flick = sm(1.1, 2.0, lag);
+    const sway = 10 * Math.sin(5 * angle - 0.47 * t) + 4 * Math.sin(3 * angle + 0.17 * t)
+      + (3.2 + 5.6 * flick) * Math.sin(bankWave);
+    const climb = surgeAt(beatAt(t) - 1.65 * lag - 0.44);
+    const lift = 8 * Math.sin(5 * angle - 0.53 * t + 1.6) + 4 * Math.sin(2 * angle + 0.7)
+      + (4 + 4.8 * flick) * Math.sin(bankWave + 0.85) + 12 * climb;
+    // Ease the sweeping tail inward on the near pass to clear the lower frame.
+    const x = Math.cos(angle), z = Math.sin(angle);
+    const near = (12 - 10 * flick) * Math.max(0, z) ** 2;
+    const far = 5 * Math.min(0, z) ** 2;
+    return out.set((116 + sway) * x - 5, 37 + lift, (84 + sway) * z + near + far).divideScalar(size);
   }
 
+  const fwd = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3();
+  const centre = new THREE.Vector3(), next = new THREE.Vector3(), prev = new THREE.Vector3();
+  const basis = new THREE.Matrix4(), root = new THREE.Object3D();
   const st = {
-    head: new THREE.Vector3(),
-    fwd: new THREE.Vector3(0, 0, 1),
-    up: new THREE.Vector3(0, 1, 0),
-    mouth: new THREE.Vector3(),
-    neck: new THREE.Vector3(),
-    roar: 0.25,
-    charge: 0.2,
-    jaw: 0.22,
-    breath: 0,
-    glow: 0.28,
-    speed: 22,
-    s: 0,
-    vis: 1,
-    aim: 0,
-    lid: 0,
-    reach: 0.65,
+    fwd: new THREE.Vector3(), up: new THREE.Vector3(), wind: new THREE.Vector3(),
+    roar: 0, charge: 0.14, jaw: 0, breath: 0, glow: 0, speed: 19, s: 0, vis: 1,
   };
 
-  const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), vT = new THREE.Vector3(), vN = new THREE.Vector3(), vB = new THREE.Vector3();
-  const prevN = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(), Yv = new THREE.Vector3(), Zv = new THREE.Vector3();
-  const mm = new THREE.Matrix4(), mq = new THREE.Quaternion(), ms = new THREE.Vector3(), mp = new THREE.Vector3(), qe = new THREE.Quaternion(), eu = new THREE.Euler();
-  const tmpV = new THREE.Vector3();
-
-  function frameAt(a, pos, tan, nor, bin) {
-    const f = clamp((a / LEN) * NS, 0, NS - 0.001);
-    const i = Math.floor(f), u = f - i, k0 = i * 3, k1 = k0 + 3;
-    pos.set(lerp(C[k0], C[k1], u), lerp(C[k0 + 1], C[k1 + 1], u), lerp(C[k0 + 2], C[k1 + 2], u));
-    tan.set(lerp(Tt[k0], Tt[k1], u), lerp(Tt[k0 + 1], Tt[k1 + 1], u), lerp(Tt[k0 + 2], Tt[k1 + 2], u)).normalize();
-    nor.set(lerp(Nn[k0], Nn[k1], u), lerp(Nn[k0 + 1], Nn[k1 + 1], u), lerp(Nn[k0 + 2], Nn[k1 + 2], u)).normalize();
-    bin.set(lerp(Bb[k0], Bb[k1], u), lerp(Bb[k0 + 1], Bb[k1 + 1], u), lerp(Bb[k0 + 2], Bb[k1 + 2], u)).normalize();
+  function updateSpine(t) {
+    const lead = bearing(t);
+    let angle = lead;
+    orbit(angle, t, 0, centre);
+    orbit(angle + 0.008, t, -0.008, prev);
+    for (let i = 0; i <= NS; i++) {
+      // Correct the angular step to keep the distance between rings fixed,
+      // even at the tight ends of the ellipse.
+      const lag = lead - angle;
+      orbit(angle - 0.008, t, lag + 0.008, next);
+      const delta = 0.008 * step / next.distanceTo(centre);
+      orbit(angle - delta, t, lag + delta, next);
+      fwd.subVectors(prev, next).normalize();
+      side.set(fwd.z, 0, -fwd.x).normalize();
+      const bank = 0.37 * Math.sin(4 * angle - 0.43 * t) + 0.17 * Math.sin(1.87 * t - 6.1 * lag + 1) + 0.16;
+      side.applyAxisAngle(fwd, bank);
+      up.crossVectors(fwd, side);
+      basis.makeBasis(side, up, fwd).setPosition(centre).toArray(spine, i * 16);
+      angle -= delta;
+      prev.copy(centre);
+      centre.copy(next);
+    }
+    frames.needsUpdate = true;
   }
 
-  function update(timeSec) {
-    G.t = timeSec;
-    G.uTime.value = timeSec;
-    G.uWind.value = timeSec;
-    const headS = 220 + timeSec * 19.5;
-    st.s = headS;
-    st.jaw = 0.18 + 0.16 * (0.5 + 0.5 * Math.sin(timeSec * 0.9));
-    st.roar = 0.22 + 0.18 * (0.5 + 0.5 * Math.sin(timeSec * 0.7));
+  function readFrame(a) {
+    const s = a / step, i = Math.floor(s), k = i * 16;
+    const m = basis.elements;
+    for (let j = 0; j < 16; j++) m[j] = lerp(spine[k + j], spine[k + 16 + j], s - i);
+    basis.extractBasis(side, up, fwd);
+    centre.setFromMatrixPosition(basis);
+  }
 
-    prevN.set(0, 1, 0);
-    for (let i = 0; i <= NS; i++) {
-      const a = aOf(i);
-      const s = headS - a;
-      orbitPt(s, timeSec, p0);
-      orbitPt(s + 1.2, timeSec, p1);
-      vT.subVectors(p1, p0).normalize();
-      vN.set(0, 1, 0).addScaledVector(vT, -vT.y).normalize();
-      if (i > 0) {
-        prevN.addScaledVector(vT, -prevN.dot(vT)).normalize();
-        vN.lerp(prevN, 0.4).normalize();
-      }
-      prevN.copy(vN);
-      vB.crossVectors(vN, vT).normalize();
-      const k = i * 3;
-      C[k] = p0.x; C[k + 1] = p0.y; C[k + 2] = p0.z;
-      Tt[k] = vT.x; Tt[k + 1] = vT.y; Tt[k + 2] = vT.z;
-      Nn[k] = vN.x; Nn[k + 1] = vN.y; Nn[k + 2] = vN.z;
-      Bb[k] = vB.x; Bb[k + 1] = vB.y; Bb[k + 2] = vB.z;
+  function update(timeSec, viewer, fov, height, input = {}) {
+    const dt = clamp(timeSec - lastTime, 0, 0.05);
+    lastTime = timeSec;
+    const { target, lookAt, nodAge = Infinity, rollAge = Infinity, rest = 0 } = input;
+    const nod = sm(0, 0.24, nodAge) * (1 - sm(0.34, 0.95, nodAge));
+    const flourish = sm(0, 0.38, rollAge) * (1 - sm(1.2, 2.1, rollAge));
+    if (viewer) {
+      G.camera.position.copy(viewer).divideScalar(size);
+      G.camera.fov = fov;
+      Post.H = height;
     }
+    G.t = G.uTime.value = G.uWind.value = timeSec;
+    const beat = beatAt(timeSec), surge = surgeAt(beat);
+    phase.value = beat;
+    G.uGust.value = 0.14 + 0.40 * surge + 0.09 * Math.sin(1.75 * timeSec);
+    offset -= 0.17 * rest * dt;
+    offset += guide.begin(timeSec, target, bearing(timeSec));
+    updateSpine(timeSec);
+    const chase = guide.apply(timeSec, dt, target, rollAge);
+    readFrame(0);
 
-    const P = bodyGeo.attributes.position.array;
-    const Nr = bodyGeo.attributes.normal.array;
-    const AT = bodyGeo.attributes.aT.array;
-    let vo = 0;
-    const breath = 1 + 0.02 * Math.sin(timeSec * 1.4);
-    for (let i = 0; i <= NS; i++) {
-      const a = aOf(i), an = a * kA;
-      const rr = RMAX * rProf(a) * (an > 8 && an < 60 ? breath : 1);
-      const k = i * 3;
-      const bx = Bb[k], by = Bb[k + 1], bz = Bb[k + 2];
-      const ux = Nn[k], uy = Nn[k + 1], uz = Nn[k + 2];
-      const tx = Tt[k], ty = Tt[k + 1], tz = Tt[k + 2];
-      for (let j = 0; j <= NR; j++) {
-        const cc = RC[j], ss = RS[j], wy = RW[j];
-        const nx = cc * bx + ss * ux * wy, ny = cc * by + ss * uy * wy, nz = cc * bz + ss * uz * wy;
-        P[vo] = C[k] + nx * rr; P[vo + 1] = C[k + 1] + ny * rr; P[vo + 2] = C[k + 2] + nz * rr;
-        const mx = cc * bx + ss * ux / wy, my = cc * by + ss * uy / wy, mz = cc * bz + ss * uz / wy;
-        const il = 1 / Math.sqrt(mx * mx + my * my + mz * mz);
-        Nr[vo] = mx * il; Nr[vo + 1] = my * il; Nr[vo + 2] = mz * il;
-        AT[vo] = tx; AT[vo + 1] = ty; AT[vo + 2] = tz;
-        vo += 3;
-      }
-    }
-    bodyGeo.attributes.position.needsUpdate = true;
-    bodyGeo.attributes.normal.needsUpdate = true;
-    bodyGeo.attributes.aT.needsUpdate = true;
+    // Use a short look-ahead for the gaze and a centred difference for
+    // relative wind. Both stay continuous when the rendering rate changes.
+    const h = 0.25;
+    orbit(bearing(timeSec - h), timeSec - h, 0, prev);
+    orbit(bearing(timeSec + h), timeSec + h, 0, next);
+    const speed = size * prev.distanceTo(next) / (2 * h);
+    st.wind.subVectors(prev, next).normalize().lerp(gaze.copy(fwd).negate(), chase).normalize();
+    st.speed = lerp(11 + 15 * sm(13, 43, speed), 28, chase);
+    const flow = sm(3, 26, st.speed);
+    effects.update(timeSec, 0.6 * surge + 0.4 * flow + 1.2 * flourish + 0.6 * nod, rollAge);
+    // The mane shader works in the Z-up map frame, unlike the Y-up rig.
+    look.U.air.value.set(st.wind.x, -st.wind.z, st.wind.y, flow * 0.52);
+    const recoil = look.U.lag.value;
+    recoil.addVectors(prev, next).addScaledVector(centre, -2);
+    recoil.set(-recoil.x, recoil.z, -recoil.y).multiplyScalar((1 - chase) * size / (h * h * 70)).clampLength(0, 0.34);
 
-    st.head.set(C[0], C[1], C[2]);
-    st.fwd.set(Tt[0], Tt[1], Tt[2]);
-    st.up.set(Nn[0], Nn[1], Nn[2]);
-    vB.crossVectors(st.up, st.fwd).normalize();
-    mm.makeBasis(vB, st.up, st.fwd);
-    headG.quaternion.setFromRotationMatrix(mm);
-    headG.position.copy(st.head);
-    headG.updateMatrixWorld(true);
-    st.mouth.copy(look.head.mouthLocal).applyMatrix4(headG.matrixWorld);
+    const turn = (1 - chase) * clamp(next.sub(centre).normalize().dot(side), -0.6, 0.6);
+    const glance = Math.sin(1.33 * timeSec) * (1 - surge) * (1 - chase);
+    const focus = lookAt || target;
+    if (focus) gaze.subVectors(focus, centre).normalize();
+    const ease = 1 - Math.exp(-7 * dt);
+    yaw = lerp(yaw, focus ? clamp(gaze.dot(side) * 0.72, -0.68, 0.68) : 0, ease);
+    pitch = lerp(pitch, focus ? clamp(-gaze.dot(up) * 0.55, -0.46, 0.46) : 0, ease);
+    head.position.copy(centre);
+    head.quaternion.setFromRotationMatrix(basis);
+    head.rotateY(0.14 * (1 - chase) + 0.44 * turn + 0.21 * glance + yaw);
+    head.rotateX(pitch - nod * 0.46 - 0.12 + 0.44 * fwd.y - 0.19 * surge - 0.10 * Math.sin(1.76 * timeSec));
+    head.rotateZ(-0.26 * turn - 0.12 * glance);
+    head.updateMatrix();
+    st.fwd.set(0, 0, 1).applyQuaternion(head.quaternion);
+    st.up.set(0, 1, 0).applyQuaternion(head.quaternion);
+    st.lid = sm(0, 0.07, nodAge) * (1 - sm(0.10, 0.24, nodAge));
+    st.jaw = 0.19 + nod * 0.44 + 0.09 * Math.sin(timeSec * 1.65) + 0.32 * surgeAt(beat - 0.25);
+    st.roar = 0.65 * st.jaw;
+    st.charge = 0.10 + 0.24 * surgeAt(beat + 0.45);
+    st.glow = 0.23 + nod * 0.28 + flourish * 0.23 + 0.42 * surge + 0.06 * Math.sin(timeSec * 1.5);
     look.head.update(st, timeSec);
 
-    for (let i = 0; i < maneList.length; i++) {
-      const m = maneList[i];
-      frameAt(m.a, mp, vT, vN, vB);
-      const rr = RMAX * rProf(m.a), cc = Math.cos(m.phi), ss = Math.sin(m.phi);
-      tmpV.set(0, 0, 0).addScaledVector(vB, cc).addScaledVector(vN, ss);
-      mp.addScaledVector(tmpV, rr * 0.93);
-      Yv.copy(tmpV).addScaledVector(vT, m.lean).normalize();
-      Zv.copy(vT).addScaledVector(Yv, -vT.dot(Yv)).normalize();
-      X.crossVectors(Yv, Zv);
-      mm.makeBasis(X, Yv, Zv);
-      mq.setFromRotationMatrix(mm);
-      ms.set(m.w * (0.5 + rr * 0.22), m.len * (0.35 + 0.65 * Math.min(1, rr / 1.2)), m.w * (0.5 + rr * 0.22));
-      mm.compose(mp, mq, ms);
-      maneMesh.setMatrixAt(i, mm);
+    for (let i = 0; i < locks.length; i++) {
+      const lock = locks[i];
+      readFrame(lock.a);
+      const c = Math.cos(lock.phi), s = Math.sin(lock.phi);
+      const r = radius(lock.a);
+      root.position.copy(centre).addScaledVector(side, c * r).addScaledVector(up, s * r * 0.94);
+      // +Y sprouts from the skin, +Z combs toward the tail.
+      up.multiplyScalar(s).addScaledVector(side, c);
+      fwd.negate();
+      side.crossVectors(up, fwd);
+      root.quaternion.setFromRotationMatrix(basis.makeBasis(side, up, fwd));
+      root.scale.set(lock.width, lock.length, lock.width);
+      root.updateMatrix();
+      mane.setMatrixAt(i, root.matrix);
     }
-    maneMesh.instanceMatrix.needsUpdate = true;
 
-    for (const L of legs) {
-      frameAt(L.a, mp, vT, vN, vB);
-      const rr = RMAX * rProf(L.a), phi = L.side > 0 ? -0.62 : Math.PI + 0.62;
-      mp.addScaledVector(vB, Math.cos(phi) * rr * 0.80).addScaledVector(vN, Math.sin(phi) * rr * 0.70);
-      X.copy(vB); Yv.copy(vN); Zv.copy(vT).negate();
-      mm.makeBasis(X, Yv, Zv);
-      mq.setFromRotationMatrix(mm);
-      const pad = 0.25 * Math.sin(timeSec * 1.3 + L.ph);
-      const fore = L.a < LEN * 0.3;
-      const sw = (fore ? 0.15 : 0.75) + pad;
-      const spl = 0.32 + 0.12 * Math.sin(timeSec * 0.9 + L.ph);
-      mq.multiply(qe.setFromEuler(eu.set(sw, 0, -L.side * spl)));
-      ms.setScalar(K);
-      L.me.matrix.compose(mp, mq, ms);
-      L.me.matrixWorldNeedsUpdate = true;
+    for (const { a, side: sign, limb } of legs) {
+      readFrame(a);
+      const r = radius(a);
+      const fore = a < LEN / 2;
+      const stroke = timeSec * 1.57 - a * 0.044 + sign * 1.4;
+      const reach = surgeAt(beat - a * 0.013);
+      limb.position.copy(centre).addScaledVector(side, sign * r * 0.78).addScaledVector(up, -0.31 * r);
+      limb.quaternion.setFromRotationMatrix(basis);
+      limb.rotateZ(sign * (0.49 + 0.22 * Math.cos(stroke) - 0.16 * reach));
+      limb.rotateY(sign * 0.15 * Math.sin(stroke + 0.75));
+      limb.rotateX((fore ? -0.21 - 0.45 * reach : 0.74 + 0.34 * reach) + 0.35 * Math.sin(stroke));
+      limb.scale.setScalar(fore ? 1.55 : 1.44);
+      limb.updateMatrix();
     }
+    for (let i = 0; i < tufts.length; i++) {
+      const { limb, local } = tufts[i];
+      mane.setMatrixAt(locks.length + i, basis.multiplyMatrices(limb.matrix, local));
+    }
+    mane.instanceMatrix.needsUpdate = true;
   }
 
-  update(0);
   return {
     group,
+    head,
     update,
     dispose() {
+      effects.dispose();
+      frames.dispose();
+      const geometries = new Set(), materials = new Set();
       group.traverse(obj => {
-        if (obj.isMesh) {
-          obj.geometry?.dispose();
-          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-          else obj.material?.dispose();
-        }
+        if (!obj.isMesh && !obj.isPoints) return;
+        if (obj.isInstancedMesh) obj.dispose();
+        geometries.add(obj.geometry);
+        materials.add(obj.material);
       });
-    }
+      geometries.forEach(g => g.dispose());
+      materials.forEach(m => m.dispose());
+    },
   };
 };
 `;
 
-const bundle = `/* Crimson Loong Dragon Engine — adapted from https://github.com/ChetasLua/crimson-loong */\n(function(THREE){\n"use strict";\n${util}\n${shim}\n${sdf}\n${dlook}\n${adapter}\n})(window.__TIANS_THREE__);\n`;
+const bundle = `/* Crimson Loong Dragon Engine — adapted from https://github.com/ChetasLua/crimson-loong */\n(function(THREE){\n"use strict";\n${util}\n${shim}\n${sdf}\n${dlook}\n${body}\n${wake}\n${guidance}\n${adapter}\n})(window.__TIANS_THREE__);\n`;
 fs.writeFileSync("public/vendor/crimson-loong/crimson-loong-bundle.js", bundle, "utf8");
 console.log("Wrote crimson-loong-bundle.js:", (bundle.length / 1024).toFixed(1), "KB");

@@ -107,7 +107,7 @@ uniform float uWetAge[${NW}]; uniform float uWetK;
  { float sx = position.x < 0.0 ? -1.0 : 1.0;       // expression: the upper lip lifts, the brow lowers, the nostrils flare
    transformed += (vec3(sx * 0.04, 0.15, 0.03) * (aM.x * uExpr.x) + vec3(-sx * 0.05, -0.14, 0.10) * (aM.y * uExpr.y) + objectNormal * (0.035 * aM.z * uExpr.z)) * uHS; }
 #endif`);
-      s.v('#include <project_vertex>', '#include <project_vertex>\n vVZ = -mvPosition.z;');
+      s.v('#include <project_vertex>', '#include <project_vertex>\n vVZ = -mvPosition.z / length(modelMatrix[0].xyz);');
       s.fHead(`varying vec3 vT; varying float vK; varying vec4 vMk; varying float vVZ; varying vec2 vWet; uniform vec3 uSc; uniform float uGlow, uPxK, uTime, uEdge, uWetD; uniform vec3 uGroove, uEmber, uFlesh, uSelf; uniform vec4 uAccent, uRim, uPearl;
 #ifdef DL_POLAR
 varying vec2 vQ;
@@ -251,7 +251,7 @@ varying vec2 vQ;
   }
 
   // ---------- the sculpt (sculpt units; z forward, y up; everything is written for x >= 0 and mirrored) ----------
-  const EYE = [0.62, 0.42, 0.70], GAZE = [0.800, 0.080, 0.595], RE = 0.190, RS = 0.228, RL = 0.214;   // eye centre, gaze, radii: ball, socket, lid shell
+  const EYE = [0.62, 0.42, 0.70], GAZE = [0.752, 0.27, 0.602], RE = 0.228, RS = 0.263, RL = 0.252;   // eye centre, gaze, radii: ball, socket, lid shell
   const NOS = [0.30, 0.19, 2.82];                                                                    // nostril
   const ymW = z => -0.36 - 0.03 * z + 0.028 * Math.sin(z * 2.7 + 0.6) * sm(0.0, 0.8, z);             // the lip line, with a slow wave
   const xU = z => lerp(0.61, 0.32, clamp((z - 0.2) / 2.22)), xL = z => lerp(0.47, 0.23, clamp((z - 0.3) / 1.9));   // tooth rows (upper, lower) along the sides
@@ -259,15 +259,15 @@ varying vec2 vQ;
   function sculpt() {
     if (share.sc) return share.sc;
     const { SU, SUB, U, sph, ell, cone, lock, rot, bound } = SD, ab = f => (x, y, z) => f(x < 0 ? -x : x, y, z);
-    const brow = lock([0.20, 0.47, 1.22], [0.68, 1.00, 0.66], [1.08, 0.86, -0.42], 0.23, 0.13);                       // overhangs the eye
+    const brow = lock([0.18, 0.50, 1.20], [0.73, 1.04, 0.62], [1.21, 0.96, -0.56], 0.20, 0.09);                       // overhangs the eye
     const crest = lock([0.60, 0.84, 0.35], [0.56, 0.98, -0.20], [0.50, 0.82, -0.85], 0.15, 0.19);                     // brow -> antler base
     const ridge = bound(SU(0.05, cone(0, 0.45, 0.92, 0, 0.24, 2.32, 0.15, 0.11), sph(0, 0.58, 1.02, 0.125), sph(0, 0.53, 1.33, 0.115), sph(0, 0.47, 1.63, 0.105), sph(0, 0.41, 1.91, 0.095), sph(0, 0.36, 2.17, 0.085)), 0, 0.42, 1.6, 0.98);
-    const zyg = lock([0.56, 0.04, 1.30], [0.98, 0.10, 0.48], [1.04, -0.02, -0.60], 0.15, 0.22);                       // cheekbone
+    const zyg = lock([0.56, 0.02, 1.30], [1.08, 0.04, 0.48], [1.19, 0.04, -0.62], 0.16, 0.23);                       // cheekbone
     const orbit = sph(EYE[0] - GAZE[0] * 0.12, EYE[1] - GAZE[1] * 0.12, EYE[2] - GAZE[2] * 0.12, 0.31);
-    const mound = ell(NOS[0], NOS[1] - 0.02, NOS[2] - 0.10, 0.17, 0.16, 0.23);
-    const nostril = rot(ell(NOS[0] + 0.05, NOS[1], NOS[2] + 0.05, 0.058, 0.085, 0.14), 0, 0.6, 0, NOS[0], NOS[1], NOS[2]);
-    const core = SU(0.22, ell(0, 0.10, -0.55, 1.00, 0.80, 1.18), sy(cone(0, -0.03, 0.15, 0, -0.12, 2.50, 0.74, 0.38), 0.80, -0.08), ell(0, 0.03, 2.72, 0.34, 0.24, 0.32),
-      cone(0.50, -0.26, 0.15, 0.27, -0.33, 2.45, 0.22, 0.14), ell(0, -0.22, 2.60, 0.35, 0.23, 0.30), ell(0.84, -0.12, -0.25, 0.40, 0.48, 0.75));
+    const mound = ell(NOS[0], NOS[1] - 0.02, NOS[2] - 0.10, 0.21, 0.18, 0.24);
+    const nostril = rot(ell(NOS[0] + 0.05, NOS[1], NOS[2] + 0.05, 0.079, 0.096, 0.15), 0, 0.6, 0, NOS[0], NOS[1], NOS[2]);
+    const core = SU(0.22, ell(0, 0.10, -0.55, 1.00, 0.80, 1.18), sy(cone(0, -0.03, 0.15, 0, -0.12, 2.50, 0.74, 0.38), 0.80, -0.08), ell(0, 0.03, 2.72, 0.415, 0.26, 0.34),
+      cone(0.50, -0.26, 0.15, 0.27, -0.33, 2.45, 0.22, 0.14), ell(0, -0.22, 2.60, 0.41, 0.23, 0.31), ell(0.84, -0.12, -0.25, 0.40, 0.48, 0.75));
     let up = SU(0.045, SU(0.10, core, brow, crest, zyg, orbit, mound), ridge);
     up = SUB(up, sph(EYE[0], EYE[1], EYE[2], RS), 0.03);
     up = SUB(up, nostril, 0.03);
@@ -359,8 +359,8 @@ varying vec2 vQ;
         for (let i = 0; i < 3; i++) { const th = rad(26 + i * 24), c = Math.cos(th), s2 = Math.sin(th), len = 0.17 - 0.02 * i + 0.03 * r();                      // incisors round the front
           list.push({ g: place(tooth(len, len * 0.24, 0.2), V(sgn * F[1] * c, y0(F[0]), F[0] + F[2] * s2), V(sgn * 0.12 * c, sgnY, 0.12 * s2), V(-sgn * c, 0, -s2)), cls: 0 }); }
       } };
-    row(up, UF, xU, 0.20, 2.10, 10, -1, z => ymW(z) + 0.05, 2.36, 0.52);
-    row(lo, LF, xL, 0.30, 1.78, 8, 1, z => ymW(z) - 0.13, 2.04, 0.43);
+    row(up, UF, xU, 0.20, 2.10, 10, -1, z => ymW(z) + 0.05, 2.36, 0.62);
+    row(lo, LF, xL, 0.30, 1.78, 8, 1, z => ymW(z) - 0.13, 2.04, 0.48);
     // gum ridges: one tube from the back of one side, round the front, to the back of the other
     const gum = (F, xs, zb, y0, rr) => { const pts = [], rad2 = []; for (let i = 0; i <= 44; i++) { const u = i / 44 * 2 - 1, a = Math.abs(u), sgn = u < 0 ? -1 : 1; let x, z;
         if (a > 0.36) { z = lerp(F[0], zb, (a - 0.36) / 0.64); x = xs(z); } else { const th = (1 - a / 0.36) * Math.PI / 2; x = F[1] * Math.cos(th); z = F[0] + F[2] * Math.sin(th); }
@@ -374,12 +374,24 @@ varying vec2 vQ;
     const t0 = performance.now(), HS = HS0, list = [], cub = (P, t, o) => { const a = (1 - t) ** 3, b = 3 * t * (1 - t) ** 2, c = 3 * t * t * (1 - t), d = t ** 3; return o.set(a * P[0][0] + b * P[1][0] + c * P[2][0] + d * P[3][0], a * P[0][1] + b * P[1][1] + c * P[2][1] + d * P[3][1], a * P[0][2] + b * P[1][2] + c * P[2][2] + d * P[3][2]).multiplyScalar(HS); };
     const branch = (segs, r0, r1, n, tA, tB, flare) => { const pts = [], rr = []; segs.forEach((P, k) => { for (let i = k ? 1 : 0; i <= n; i++) { pts.push(cub(P, i / n, new THREE.Vector3())); } });
       for (let i = 0; i < pts.length; i++) { const t = i / (pts.length - 1); rr.push((lerp(r0, r1, Math.pow(t, 0.85)) + flare * r0 * Math.exp(-t * 9)) * HS); }
-      const g = tubeGeo(pts, rr, 9, false, new THREE.Vector3(0, 0, 1)); list.push({ g, cls: 0, t0: tA, t1: tB }); list.push({ g: mirrorGeo(g), cls: 0, t0: tA, t1: tB }); };
-    branch([[[0.50, 0.58, -0.66], [0.62, 1.30, -0.72], [0.98, 1.95, -1.25], [1.08, 2.60, -2.05]], [[1.08, 2.60, -2.05], [1.18, 3.25, -2.85], [1.30, 3.75, -3.25], [1.10, 4.35, -3.55]]], 0.215, 0.018, 16, 0, 1, 0.25);   // the main beam
-    branch([[[0.60, 1.10, -0.74], [0.52, 1.60, -0.40], [0.50, 2.05, 0.05], [0.66, 2.45, 0.30]]], 0.115, 0.014, 14, 0.25, 1, 0.5);     // brow tine
-    branch([[[0.88, 1.83, -1.16], [1.30, 2.05, -1.00], [1.62, 2.55, -0.95], [1.80, 3.20, -1.20]]], 0.115, 0.014, 14, 0.40, 1, 0.5);   // outer tine
-    branch([[[1.10, 2.72, -2.22], [1.02, 3.15, -2.05], [0.86, 3.60, -2.05], [0.70, 4.05, -2.35]]], 0.095, 0.012, 12, 0.60, 1, 0.5);   // inner tine
-    branch([[[1.24, 3.48, -3.02], [1.50, 3.70, -3.10], [1.68, 4.05, -3.10], [1.72, 4.50, -2.95]]], 0.075, 0.010, 10, 0.78, 1, 0.5);   // top tine
+      const g = tubeGeo(pts, rr, 14, false, new THREE.Vector3(0, 0, 1)); list.push({ g, cls: 0, t0: tA, t1: tB }); list.push({ g: mirrorGeo(g), cls: 0, t0: tA, t1: tB }); };
+    // Root each tine on the beam's cubic so it stays joined as the crown curves back.
+    const lower = [[0.50, 0.58, -0.66], [0.62, 1.30, -0.72], [0.98, 1.95, -1.25], [1.08, 2.60, -2.05]];
+    const upper = [lower[3], [1.18, 3.25, -2.85], [1.50, 3.55, -3.85], [1.18, 4.35, -4.30]];
+    const onBeam = (curve, t) => cub(curve, t, new THREE.Vector3()).divideScalar(HS).toArray();
+    branch([lower, upper], 0.29, 0.009, 24, 0, 1, 0.25);
+    branch([[onBeam(lower, 0.25), [0.50, 1.80, -0.32], [0.68, 2.18, 0.35], [0.72, 2.66, 0.12]]], 0.15, 0.009, 16, 0.15, 1, 0.25);
+    branch([[onBeam(lower, 0.62), [1.60, 2.15, -0.90], [2.15, 2.55, -1.10], [2.08, 3.42, -1.65]]], 0.15, 0.009, 16, 0.29, 1, 0.25);
+    branch([[onBeam(upper, 0.07), [1.02, 3.15, -2.05], [0.86, 3.60, -2.05], [0.70, 4.05, -2.35]]], 0.10, 0.009, 14, 0.51, 1, 0.12);
+    branch([[onBeam(upper, 0.43), [1.78, 3.62, -3.28], [1.95, 4.02, -3.25], [1.84, 4.48, -3.12]]], 0.064, 0.006, 12, 0.65, 1, 0.06);
+    // Paired flame brows and swept cheek spurs frame the eyes in the overhead view.
+    branch([[[0.18, 0.55, 1.17], [0.71, 1.04, 1.02], [1.29, 0.88, 0.12], [1.51, 1.48, -0.67]]], 0.135, 0.006, 20, 0.20, 1, 0.20);
+    branch([[[0.76, 0.085, 0.74], [1.5, 0.02, 0.65], [1.73, 0.54, -0.36], [2.25, 0.28, -0.82]]], 0.142, 0.006, 20, 0.14, 1, 0.12);
+    // The inner brow forks around the jade. Two finer spurs sweep back under the cheek.
+    branch([[[0.04, 0.57, 1.44], [0.34, 0.74, 1.23], [0.48, 0.97, 0.68], [0.18, 1.17, 0.25]]], 0.072, 0.004, 20, 0.42, 1, 0.05);
+    branch([[[0.40, 0.76, 0.95], [0.77, 1.28, 0.67], [0.81, 0.93, 0.35], [1.09, 1.48, -0.11]]], 0.085, 0.004, 20, 0.35, 1, 0.12);
+    branch([[[0.70, -0.03, 1.14], [1.21, -0.33, 0.96], [1.64, 0.36, 0.22], [1.92, 0.57, 0.21]]], 0.072, 0.004, 18, 0.33, 1, 0.16);
+    branch([[[0.92, -0.19, 0.54], [1.24, -0.47, 0.15], [1.68, -0.08, 0.15], [2.16, -0.14, -0.52]]], 0.097, 0.005, 18, 0.30, 1, 0.18);
     share.antler = mergeToned(list); stamp('antler', t0); return share.antler;
   }
   const BUMP = `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
@@ -404,7 +416,7 @@ varying vec2 vQ;
           float ray = mix(0.40, 1.0 - smoothstep(0.08, 0.42 + 1.5 * fr, d), keep), rib = 1.0 - smoothstep(0.0, 0.14 + fr * 0.3, u);
           float edge = 1.0 - 0.26 * (1.0 - ray) * smoothstep(0.15, 0.9, t), fu = clamp(fwidth(un), 0.02, 0.5);
           diffuseColor.a *= 1.0 - smoothstep(edge - fu, edge + 0.3 * fu, u); if (diffuseColor.a < 0.02) discard;
-          dlH = (0.035 * ray + 0.05 * rib) * keep; diffuseColor.rgb *= 0.46 + 0.54 * ray + 0.30 * rib; }`);
+          dlH = (0.0016 * ray + 0.0022 * rib) * keep; diffuseColor.rgb *= 0.46 + 0.54 * ray + 0.30 * rib; }`);
       s.f('#include <normal_fragment_maps>', BUMP);
       s.f('#include <emissivemap_fragment>', `{ vec3 thru = vec3(0.0);
         #if NUM_DIR_LIGHTS > 0
@@ -423,13 +435,23 @@ varying vec2 vQ;
     return m;
   }
   function hornMat(pal) {
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.0, emissive: new THREE.Color(pal.ivoryEmis[0] * 0.6 + pal.hornSelf[0], pal.ivoryEmis[1] * 0.6 + pal.hornSelf[1], pal.ivoryEmis[2] * 0.6 + pal.hornSelf[2]) }); m.defines = { USE_UV: '' }; m.envMapIntensity = pal.env * 0.6;
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.46, emissive: new THREE.Color(pal.ivoryEmis[0] * 0.6 + pal.hornSelf[0], pal.ivoryEmis[1] * 0.6 + pal.hornSelf[1], pal.ivoryEmis[2] * 0.6 + pal.hornSelf[2]) }); m.defines = { USE_UV: '' }; m.envMapIntensity = pal.env * 1.35;
     patch(m, s => {
       s.fHead('float dlH;');
       s.f('#include <color_fragment>', `#include <color_fragment>
         { float a = vUv.y * 6.2832, rings = sin(vUv.x * 4.5 + 1.3 * sin(a * 2.0) + 0.8 * sin(vUv.x * 1.3)), flute = sin(a * 7.0 + vUv.x * 0.5);
-          dlH = 0.012 * rings + 0.008 * flute; diffuseColor.rgb *= 0.94 + 0.05 * rings + 0.03 * flute; }`);
+          // Paired ridges on each growth ring. Filter the engraving at map scale.
+          float arc = vUv.x * 4.2 + 0.45 * sin(a * 3.0 + vUv.x);
+          float band = (1.0 - smoothstep(0.08, 0.32, abs(cos(arc) - 0.56)))
+                     * (1.0 - smoothstep(0.32, 1.55, fwidth(arc)));
+          dlH = 0.00048 * rings + 0.00036 * flute + 0.00064 * band;
+          diffuseColor.rgb *= 0.84 + 0.13 * rings + 0.10 * flute;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(2.15, 1.24, 0.35), 0.8 * band);
+          totalEmissiveRadiance *= diffuseColor.rgb; }`);
       s.f('#include <normal_fragment_maps>', BUMP);
+      // Subpixel antler tips can overshoot the gold range at grazing angles.
+      s.f('#include <opaque_fragment>', `outgoingLight = clamp(outgoingLight, vec3(0.0), vec3(3.8));
+          #include <opaque_fragment>`);
     }, 'dragon2horn');
     return m;
   }
@@ -450,17 +472,18 @@ varying vec2 vQ;
           vec3 iris = mix(uEye1, uEye0, smoothstep(0.18, 0.92, r)) * (0.50 + 0.80 * fib);
           iris = mix(iris, uEye2, (1.0 - smoothstep(0.0, 0.15, abs(r - 0.36))) * 0.50);
           iris *= 1.0 - 0.88 * smoothstep(0.78, 1.0, r);
-          float py = ip.y / 0.50, hw = mix(0.105, 0.032, uSlit) * sqrt(max(0.0, 1.0 - py * py)), pup = (1.0 - smoothstep(hw, hw + 0.03, abs(ip.x))) * step(abs(py), 1.0);
+          float py = ip.y / 0.54, hw = mix(0.135, 0.048, uSlit) * sqrt(max(0.0, 1.0 - py * py)), pup = (1.0 - smoothstep(hw, hw + 0.03, abs(ip.x))) * step(abs(py), 1.0);
           float isIris = 1.0 - smoothstep(0.96, 1.04, r);
           vec3 alb = mix(uSclera * (0.55 + 0.6 * vnoise(n.xy * 9.0)), iris, isIris) * (1.0 - pup);
           float sock = smoothstep(0.0, 0.55, n.z) * mix(0.45, 1.0, smoothstep(0.70, -0.15, n.y));
           vec3 c = alb * (vec3(2.6, 1.45, 0.78) * sunK * max(dot(N, SUN_DIR), 0.0) + vec3(0.34, 0.25, 0.38) + uStorm * max(dot(N, uStormDir), 0.0)) * sock;
           c += iris * isIris * (1.0 - pup) * (0.45 + 1.5 * uGlow) * (0.4 + 0.6 * sock) + uEye1 * (1.0 - smoothstep(hw, hw + 0.22, abs(ip.x))) * isIris * (1.0 - pup) * 0.9 * uGlow;
           vec3 R = reflect(-Vw, N); float F = 0.04 + 0.96 * pow(1.0 - max(dot(N, Vw), 0.0), 5.0);
-          float s1 = pow(max(dot(N, normalize(SUN_DIR + Vw)), 0.0), 240.0) * 30.0, s2 = pow(max(dot(N, normalize(normalize(vec3(-0.35, 0.86, 0.36)) + Vw)), 0.0), 70.0) * 2.4;
+          float s1 = pow(max(dot(N, normalize(SUN_DIR + Vw)), 0.0), 320.0) * 3.2, s2 = pow(max(dot(N, normalize(normalize(vec3(-0.35, 0.86, 0.36)) + Vw)), 0.0), 70.0) * 2.4;
           c += (vec3(1.0, 0.64, 0.38) * sunK * s1 + vec3(0.52, 0.50, 0.80) * s2) * sock
              + mix(vec3(0.50, 0.16, 0.20), vec3(0.20, 0.16, 0.42), smoothstep(0.0, 0.7, R.y)) * (0.10 + 1.2 * F) * smoothstep(-0.2, 0.3, R.y) * sock;
-          gl_FragColor = vec4(c, uVis); }` });
+          // Keep the pupil legible under the map's bloom pass.
+          gl_FragColor = vec4(min(c, vec3(1.65, 2.05, 1.6)), uVis); }` });
   }
   // eyelid: a cap of the lid shell round one pole with a margin that turns in to the ball; tone 0 at the pole .. 1 at the margin
   function lidShared(pole) {
@@ -543,7 +566,7 @@ varying vec2 vQ;
           dlWet = uWetM.x; if (uWetM.y > 0.0) { float wa = clamp(aArc * uWetM.y, 0.0, ${(NW - 1.001).toFixed(3)}); int wi = int(wa); float age = mix(uWetAge[wi], uWetAge[wi + 1], wa - float(wi)); dlWet = (${HAIR_GLSL('age')}) * uWetM.z; }
           vWetM = dlWet;
           vec3 comb = normalize(mix(ez, uAir.xyz, uAir.w * (1.0 - 0.9 * dlWet)));
-          vec3 Fb = comb * mix(mix(uMShape.x, uMShape.y, uFlow), 1.25, dlWet) + vec3(0.0, -1.0, 0.0) * (uMShape.z * (0.18 + 0.82 * hv) + dlWet * (0.9 - 0.4 * uFlow)) + uLag * (1.0 - 0.8 * dlWet);
+          vec3 Fb = comb * mix(mix(uMShape.x, uMShape.y, uFlow), 1.25, dlWet) + vec3(0.0, 0.0, -1.0) * (uMShape.z * (0.18 + 0.82 * hv) + dlWet * (0.9 - 0.4 * uFlow)) + uLag * (1.0 - 0.8 * dlWet);
           Fb -= nn * (min(dot(Fb, nn), 0.0) * 0.92); Fb /= max(length(Fb), 0.35);
           float bend = mix(mix(uMBend.x, uMBend.y, uFlow) * (0.86 + 0.28 * fract(ph * 5.7)), 0.97, (uWetM.y > 0.0 ? 0.6 : 0.9) * dlWet), h = t / 6.0; vec3 acc = vec3(0.0);
           for (int i = 0; i < 6; i++) acc += dlDir((float(i) + 0.5) * h, ex, ey, ez, nn, Fb, ph, bend);
@@ -603,7 +626,7 @@ varying vec2 vQ;
       wetAge: { value: new Float32Array(NW).fill(99) }, wetK: { value: 0 }, wetH: { value: new THREE.Vector2() }, legW: { value: new THREE.Vector4() }, legP0: { value: new THREE.Vector3() }, legP1: { value: new THREE.Vector3() },
       wetMH: { value: new THREE.Vector3() }, wetMB: { value: new THREE.Vector3() } }, mats = [];
     const SC = sculpt();
-    const bodyMat = scaleMat('body', 44, 1 / 0.56, 0.56, pal, U), headMat = scaleMat('head', 48, 48 / 6.85, 0.24, pal, U), legMat = scaleMat('leg', 24, 24 / 6.85, 0.28, pal, U);
+    const bodyMat = scaleMat('body', 44, 1 / 0.56, 0.56, pal, U), headMat = scaleMat('head', 30, 30 / 6.85, 0.38, pal, U), legMat = scaleMat('leg', 16, 16 / 6.85, 0.44, pal, U);
     const ivoryMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.2, emissive: new THREE.Color(pal.ivoryEmis[0], pal.ivoryEmis[1], pal.ivoryEmis[2]) }); ivoryMat.envMapIntensity = pal.env;
     const antlerMat = hornMat(pal), finMat = frillMat(pal), mane = maneMat(pal, U, false), maneH = maneMat(pal, U, true);   // the dorsal crest (clumps placed by the motion side) and the head's own mane
     const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.0, side: THREE.DoubleSide, emissive: new THREE.Color(0, 0, 0) }); skinMat.envMapIntensity = pal.env;   // lids, frills, tongue
@@ -693,8 +716,8 @@ varying vec2 vQ;
     // the line the head has flown when it moves (so they lag every turn), with a travelling ripple
     const wm = new THREE.MeshStandardMaterial({ vertexColors: true, alphaToCoverage: true, roughness: 0.4, emissive: new THREE.Color(pal.whiskerEmis[0], pal.whiskerEmis[1], pal.whiskerEmis[2]) }); wm.envMapIntensity = pal.env;
     const whisk = [], world = [];
-    for (const [sx, len, rr, by, bz2, amp, curl] of [[1, 17, 0.085, -0.10, 2.50, 1.0, 3.3], [-1, 17, 0.085, -0.10, 2.50, 1.0, 2.7], [1, 8, 0.050, 0.10, 2.66, 0.45, -2.4], [-1, 8, 0.050, 0.10, 2.66, 0.45, -3.0]]) {
-      const n = 46, sides = 7, g = new THREE.BufferGeometry(), pos = BA(new Float32Array((n + 1) * (sides + 1) * 3), 3), nor = BA(new Float32Array((n + 1) * (sides + 1) * 3), 3), ix = []; pos.setUsage(THREE.DynamicDrawUsage); nor.setUsage(THREE.DynamicDrawUsage);
+    for (const [sx, len, rr, by, bz2, amp, curl] of [[1, 20, 0.145, -0.06, 2.51, 1.0, 3.3], [-1, 20, 0.145, -0.06, 2.51, 1.0, 2.7], [1, 9, 0.087, 0.10, 2.66, 0.45, -2.4], [-1, 9, 0.087, 0.10, 2.66, 0.45, -3.0]]) {
+      const n = 64, sides = 9, g = new THREE.BufferGeometry(), pos = BA(new Float32Array((n + 1) * (sides + 1) * 3), 3), nor = BA(new Float32Array((n + 1) * (sides + 1) * 3), 3), ix = []; pos.setUsage(THREE.DynamicDrawUsage); nor.setUsage(THREE.DynamicDrawUsage);
       for (let i = 0; i < n; i++) for (let j = 0; j < sides; j++) { const p0 = i * (sides + 1) + j, p1 = p0 + sides + 1; ix.push(p0, p0 + 1, p1, p0 + 1, p1 + 1, p1); }
       const wc = new Float32Array((n + 1) * (sides + 1) * 4), c3 = [0, 0, 0], col = BA(wc, 4); col.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i <= n; i++) { const f = i / n, k = 0.62 + 0.38 * sm(0, 0.12, f); mixc(pal.whisker, pal.whiskerTip, Math.pow(f, 0.8), c3); for (let j = 0; j <= sides; j++) { const o = (i * (sides + 1) + j) * 4; wc[o] = c3[0] * k; wc[o + 1] = c3[1] * k; wc[o + 2] = c3[2] * k; wc[o + 3] = 1; } }   // darker at the lip, lighter toward the tip; alpha = coverage, set every frame
       g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('color', col); g.setIndex(ix); const me = new THREE.Mesh(g, wm); me.frustumCulled = false; me.castShadow = true; world.push(me);
@@ -746,7 +769,7 @@ varying vec2 vQ;
         U.wetK.value = (NW - 1) / LEN; wHead = wetOf(g0); wHair = hairOf(g0); U.wetH.value.set(wHead, flowOf(g0)); U.legW.value.set(wetOf(gF), flowOf(gF), wetOf(gH), flowOf(gH));
         if (own.spineAt) { own.spineAt(aF, U.legP0.value); own.spineAt(aH, U.legP1.value); }
         U.wetMH.value.set(wHair, 0, 0); U.wetMB.value.set(0, (NW - 1) / LEN, arcOn); }
-      ivoryMat.roughness = lerp(0.3, 0.10, wHead); antlerMat.roughness = lerp(0.62, 0.20, wHead); antlerMat.color.setScalar(1 - 0.40 * wHead); finMat.roughness = lerp(0.5, 0.16, wHead); finMat.color.setScalar(1 - 0.42 * wHead);
+      ivoryMat.roughness = lerp(0.3, 0.10, wHead); antlerMat.roughness = lerp(0.32, 0.20, wHead); antlerMat.color.setScalar(1 - 0.40 * wHead); finMat.roughness = lerp(0.5, 0.16, wHead); finMat.color.setScalar(1 - 0.42 * wHead);
       skinMat.roughness = lerp(0.56, 0.20, wHead); wm.roughness = lerp(0.4, 0.14, wHair); wm.color.setScalar(1 - 0.45 * wHair);
       // the head mane streams down the air the head is moving through and swings against the head's own acceleration (both from the rail: pure in t)
       if (own && own.headAt) { own.headAt(t - 0.1, vA); own.headAt(t + 0.1, vB); own.headAt(t, v0); vD.subVectors(vA, vB); const sp = vD.length() / 0.2, A4 = U.air.value;
@@ -767,28 +790,29 @@ varying vec2 vQ;
       const s0 = st.s, hasPath = !!(own && own.pathAt), cam = G.camera.position, pxw = SH.pxk.value;
       for (const w of whisk) {
         const P2 = w.pos.array, N2 = w.nor.array, C2 = w.col.array, n = w.n, sd = w.sides, seg = w.len / n;
-        v0.copy(w.base).applyMatrix4(group.matrixWorld); v1.copy(w.dir).applyQuaternion(group.quaternion); vS.crossVectors(st.up, st.fwd).multiplyScalar(w.sx);
+        v0.copy(w.base).applyMatrix4(group.matrix); v1.copy(w.dir).applyQuaternion(group.quaternion); vS.crossVectors(st.up, st.fwd).multiplyScalar(w.sx);
         let px = v0.x, py = v0.y, pz = v0.z; vN.copy(st.up);
         for (let i = 0; i <= n; i++) {
           const f = i / n, e = sm(0.0, 0.15, f);
           // where the air goes: the head's own axis near the root, the line it has flown further out
           if (hasPath) { const l = f * w.len; own.pathAt(s0 - l - 2, vA); own.pathAt(s0 - l + 2, vB); vD.subVectors(vA, vB); if (vD.lengthSq() < 1e-6) vD.copy(st.fwd).multiplyScalar(-1); else vD.normalize(); } else vD.copy(st.fwd).multiplyScalar(-1);
+          if (st.wind) vD.lerp(st.wind, f * 0.84).normalize();
           vD.multiplyScalar(0.35 + 0.65 * f).addScaledVector(st.fwd, -0.65 * (1 - f)).normalize();
           // hover: out to the side, down, back, the tip lifting
           const dn = w.amp * (0.95 * Math.sin(Math.PI * Math.min(1, f / 0.62)) * (1 + 1.1 * wHair) - 0.60 * sm(0.62, 1.0, f) * (1 - wHair));     // wet: a heavy rope, no lifted tip
           vA.copy(vS).multiplyScalar(1 - 0.85 * sm(0, 0.6, f)).addScaledVector(st.fwd, -(0.15 + 0.75 * sm(0.1, 0.7, f))); vA.y -= dn;
           // flight: a streamer
-          vT.copy(vS).multiplyScalar(0.45 * (1 - f) * (1 - f)).add(vD); vT.y -= 0.10 * Math.sin(Math.PI * f);
+          vT.copy(vS).multiplyScalar(1.26 * (1 - f) * (1 - f)).add(vD); vT.y -= 0.10 * Math.sin(Math.PI * f);
           vT.normalize().multiplyScalar(flow).addScaledVector(vA.normalize(), 1 - flow).normalize().multiplyScalar(e).addScaledVector(v1, 1 - e);
-          vT.y += e * w.amp * (0.10 + 0.10 * flow) * f * Math.sin(f * 4.4 - t * (1.7 + 1.6 * flow) + w.ph);
-          vT.addScaledVector(vS, e * w.amp * 0.10 * f * Math.sin(f * 3.6 - t * (1.3 + 1.2 * flow) + w.ph * 2)).normalize();
+          vT.y += e * w.amp * (0.10 + 0.10 * flow) * f * Math.sin(f * 4.4 - t * 2.86 + w.ph);
+          vT.addScaledVector(vS, e * w.amp * (0.12 + 0.12 * flow) * f * Math.sin(f * 3.6 - t * 2.15 + w.ph * 2)).normalize();
           // a standing S the pose cannot iron out (when the head rears, "back" and "down" are one line), and a curled tip
-          vT.addScaledVector(vS, e * (0.26 + 0.30 * f) * Math.sin(f * 5.4 + w.ph * 0.7)).addScaledVector(st.up, e * (0.24 + 0.16 * f) * Math.sin(f * 4.1 + 1.1 + w.ph)).normalize();
+          vT.addScaledVector(vS, e * (0.52 + 0.32 * f) * Math.sin(f * 5.4 + w.ph * 0.7)).addScaledVector(st.up, e * (0.24 + 0.16 * f) * Math.sin(f * 4.1 + 1.1 + w.ph)).normalize();
           if (f > 0.70) { const cu = w.curl * Math.pow((f - 0.70) / 0.30, 1.6); vA.copy(st.up).addScaledVector(vS, 0.55); vA.addScaledVector(vT, -vA.dot(vT)); if (vA.lengthSq() > 1e-6) vT.multiplyScalar(Math.cos(cu)).addScaledVector(vA.normalize(), Math.sin(cu)); }
           if (i > 0) { px += vT.x * seg; py += vT.y * seg; pz += vT.z * seg; }
           vN.addScaledVector(vT, -vN.dot(vT)); if (vN.lengthSq() < 1e-6) vN.copy(st.fwd).addScaledVector(vT, -st.fwd.dot(vT)); vN.normalize(); vB.crossVectors(vT, vN);
           // swells at the lip, thins to a hair; never under 1.2 px wide on screen: what it lacks in width it gives up in coverage, so the far end fades instead of breaking into dashes
-          const rt = w.r * (0.10 + 0.90 * Math.pow(1 - f, 1.4)) * (1 + 0.5 * Math.exp(-f * 10)) * KH * (1 - sm(0.94, 1.0, f)), rmin = 0.6 * pxw * Math.hypot(px - cam.x, py - cam.y, pz - cam.z), rr = Math.max(rt, rmin), cov = Math.min(1, rt / rmin);
+          const rt = w.r * (0.20 + 0.80 * Math.pow(1 - f, 1.25)) * (1 + 0.5 * Math.exp(-f * 10)) * KH * (1 - sm(0.94, 1.0, f)), rmin = 0.6 * pxw * Math.hypot(px - cam.x, py - cam.y, pz - cam.z), rr = Math.max(rt, rmin), cov = Math.min(1, rt / rmin);
           for (let j = 0; j <= sd; j++) { const a = j / sd * TAU, c = Math.cos(a), s = Math.sin(a), o2 = (i * (sd + 1) + j) * 3, nx = vN.x * c + vB.x * s, ny = vN.y * c + vB.y * s, nz = vN.z * c + vB.z * s;
             P2[o2] = px + nx * rr; P2[o2 + 1] = py + ny * rr; P2[o2 + 2] = pz + nz * rr; N2[o2] = nx; N2[o2 + 1] = ny; N2[o2 + 2] = nz; C2[(i * (sd + 1) + j) * 4 + 3] = cov; }
         }
@@ -800,6 +824,9 @@ varying vec2 vQ;
     const legR = painted(sLeg, (x, y, z, nx, ny, nz, o) => {
       const tk = sm(0.035, -0.012, SC.talons(x, y, z)), toeS = sm(-2.92, -3.18, y) * (1 - tk), fn = sm(0.06, -0.02, SC.fin(x, y, z));
       mixc(pal.body, pal.deep, 0.35 * sm(-0.2, 0.7, -nx), o); mix3(o, pal.frill[1], fn * 0.75); mix3(o, pal.skin, toeS * 0.75); o[6] = toeS * 0.85;
+      const cuff = Math.abs(y + 2.28 - 0.16 * nz);
+      mix3(o, pal.deep, 0.72 * sm(-0.1, -1.6, y) * sm(-3, -2.6, y));
+      mix3(o, pal.crest, sm(0.12, 0.04, Math.abs(cuff - 0.22)));
       if (tk > 0) { mix3(o, pal.claw, tk); mix3(o, pal.clawTip, tk * sm(-3.75, -4.3, y)); o[5] = tk; o[6] *= 1 - tk; }
     });
     if (!share.legM) { const p = new Float32Array(sLeg.position.array), nn = new Float32Array(sLeg.normal.array), ix = sLeg.index.array.slice(), q = new Float32Array(sLeg.aQ.array);

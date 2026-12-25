@@ -179,6 +179,7 @@
    ========================================================================== */
 
 .hud-topbar {
+  transition: filter 0.45s ease;
   position: absolute;
   top: 0;
   left: 0;
@@ -1997,6 +1998,139 @@
 
 .transition-veil__mark {
   color: var(--jade);
+}
+
+/* Leave the globe UI in place while the camera starts its approach. */
+.globe-stage[data-china-entry] :is(.hud-topbar, .globe-bottom-dock, .utc-control) {
+  transition: filter 0.45s ease;
+  filter: opacity(0);
+}
+
+.globe-stage[data-china-entry] .globe-canvas-wrap.is-dissolving {
+  filter: blur(6px);
+  transition-duration: 0.8s;
+}
+
+.globe-stage[data-china-entry="reveal"] .china-map-wrap.is-blooming {
+  filter: none;
+  transition-duration: 1.1s;
+}
+
+/* Keep the moving scenes visible through the seal. The map starts the
+   dissolve once both its geometry and the camera approach are ready. */
+.transition-veil--dragon {
+  --dial: min(88vw, 67dvh, 840px);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 47%, #17384bc9, #091b2c88 45%, #0612232e 80%);
+  transition: opacity 1s cubic-bezier(.42, 0, .58, 1);
+}
+
+.globe-stage[data-china-entry="reveal"] .transition-veil--dragon {
+  opacity: 0;
+  transition-duration: 1.12s;
+  transition-delay: 0.08s;
+}
+
+.dragon-seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--dial);
+  aspect-ratio: 1;
+  color: #e2d7bc;
+  background: radial-gradient(circle, #c5dddb1f, #a8dfeb10 42%, transparent 70%);
+}
+
+.dragon-seal::before {
+  content: "";
+  position: absolute;
+  inset: -32%;
+  background: repeating-conic-gradient(from 7deg, #e7ecd442 0 0.08deg, transparent 0.18deg 4.5deg);
+  mask-image: radial-gradient(circle, transparent 31%, #0006 36%, transparent 59%);
+}
+
+.dragon-seal__dial {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0.6;
+}
+
+.dragon-seal__crest {
+  position: relative;
+  width: 76%;
+  aspect-ratio: 1;
+  opacity: 0.86;
+  mix-blend-mode: screen;
+}
+
+.dragon-seal__crest img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: saturate(0.44) contrast(0.84) brightness(1.14) drop-shadow(0 0 18px #e1f7ee33);
+}
+
+.dragon-seal__crest::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 39% 47%, #b2ffea, transparent 6%),
+    radial-gradient(circle at 61% 47%, #b2ffea, transparent 6%);
+}
+
+.transition-veil--dragon .transition-veil__label {
+  position: relative;
+  inset: auto;
+  transform: none;
+  margin-top: min(1vh, 12px);
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  color: #f2e8d3d9;
+  font-size: clamp(13px, 1.8dvh, 21px);
+  letter-spacing: 0.32em;
+  gap: 1em;
+  text-shadow: 0 1px 10px #040e1b;
+}
+
+.transition-veil--dragon .transition-veil__label::before,
+.transition-veil--dragon .transition-veil__label::after {
+  content: "";
+  width: min(10vw, 100px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e5ddc48c);
+}
+.transition-veil--dragon .transition-veil__label::after { transform: scaleX(-1); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .transition-veil--active .dragon-seal__dial { animation: dial-turn 2.6s ease-in-out both; }
+  .transition-veil--active .dragon-seal__crest { animation: crest-in 2.6s ease-in-out both; }
+  .transition-veil--active .dragon-seal__crest::after { animation: jade-glow 1.3s 0.5s ease-in-out both; }
+  .transition-veil--dragon.transition-veil--active .transition-veil__label {
+    animation: hud-fade-in 0.7s 0.48s both;
+  }
+}
+
+@keyframes dial-turn {
+  from { transform: scale(.93) rotate(-12deg); }
+  to { transform: scale(1.07) rotate(6deg); }
+}
+
+@keyframes crest-in {
+  from { opacity: 0; transform: scale(.9); }
+  44% { opacity: .86; transform: scale(1); }
+  to { opacity: .86; transform: scale(1.08); }
+}
+
+@keyframes jade-glow {
+  50% { opacity: .4; }
 }
 
 /* ==========================================================================

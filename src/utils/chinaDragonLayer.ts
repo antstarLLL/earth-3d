@@ -9,7 +9,7 @@ export type ChinaDragonLayerHandle = {
 
 type CrimsonLoongInstance = {
   group: THREE.Group;
-  update: (timeSec: number) => void;
+  update: (timeSec: number, viewer: THREE.Vector3, fov: number, height: number) => void;
   dispose: () => void;
 };
 
@@ -134,7 +134,10 @@ const CLOUD_SEA_FRAGMENT = /* glsl */ `
  *   ChetasLua/crimson-loong (MIT) — adapted to a pearl-ivory & champagne-gold palette
  *   (`whiteGold`) orbiting above the drifting ink-jade sea of clouds around China's 3D map.
  */
-export function createChinaDragonLayer(): ChinaDragonLayerHandle {
+export function createChinaDragonLayer(
+  camera: THREE.PerspectiveCamera,
+  renderer: THREE.WebGLRenderer,
+): ChinaDragonLayerHandle {
   const group = new THREE.Group();
   group.name = "china-crimson-loong-and-clouds";
   group.renderOrder = 16;
@@ -178,6 +181,14 @@ export function createChinaDragonLayer(): ChinaDragonLayerHandle {
   dragonWrapper.position.set(-0.26, 0.05, 0.02);
   group.add(dragonWrapper);
 
+  // Barbels are built in dragon space. Measure their screen coverage with
+  // the actual map camera, including orbit, zoom and device pixel ratio.
+  const viewer = new THREE.Vector3();
+  const poseDragon = (instance: CrimsonLoongInstance, time: number) => {
+    dragonWrapper.worldToLocal(camera.getWorldPosition(viewer));
+    instance.update(time, viewer, camera.fov, renderer.domElement.height);
+  };
+
   let dragon: CrimsonLoongInstance | null = null;
   let lastTimeSec = 0;
   let disposed = false;
@@ -198,7 +209,7 @@ export function createChinaDragonLayer(): ChinaDragonLayerHandle {
         mesh.receiveShadow = false;
         mesh.renderOrder = 40;
       });
-      instance.update(lastTimeSec);
+      poseDragon(instance, lastTimeSec);
       dragon = instance;
       dragonWrapper.add(instance.group);
     })
@@ -218,7 +229,7 @@ export function createChinaDragonLayer(): ChinaDragonLayerHandle {
     }
 
     if (dragon) {
-      dragon.update(timeSec);
+      poseDragon(dragon, timeSec);
     }
   };
 

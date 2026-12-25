@@ -39,6 +39,8 @@ const ProvinceCityMapScene = dynamic(
   { ssr: false },
 );
 
+const CHINA_ENTRY = { label: "跃迁至中国立体版图", dragon: true };
+
 function formatLat(lat: number): string {
   return `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? "N" : "S"}`;
 }
@@ -82,7 +84,8 @@ export default function Home() {
   const [selectedCityName, setSelectedCityName] = useState<string | null>(null);
   const [currentProvinceName, setCurrentProvinceName] = useState<string | null>(null);
   const [cityPhotoVaultVisible, setCityPhotoVaultVisible] = useState(false);
-  const [transitionLabel, setTransitionLabel] = useState("跃迁至中国立体版图");
+  const [transition, setTransition] = useState(CHINA_ENTRY);
+  const [revealingChina, setRevealingChina] = useState(false);
 
   const handleMapDisplayModeChange = useCallback((mode: MapDisplayMode) => {
     setMapDisplayMode(mode);
@@ -96,13 +99,13 @@ export default function Home() {
 
   const enterChinaMode = useCallback(async () => {
     if (appMode !== "globe") return;
-    setTransitionLabel("跃迁至中国立体版图");
+    setTransition(CHINA_ENTRY);
     setAppMode("transition");
-    await Promise.all([
-      globeRef.current?.enterChinaMode(),
-      chinaMapRef.current?.enterChinaMode(),
-    ]);
+    const approach = globeRef.current?.enterChinaMode() ?? Promise.resolve();
+    const entry = chinaMapRef.current?.enterChinaMode(approach, () => setRevealingChina(true));
+    await (entry ?? approach);
     setAppMode("china");
+    setRevealingChina(false);
   }, [appMode]);
 
   const exitChinaMode = useCallback(async () => {
@@ -113,7 +116,7 @@ export default function Home() {
     if (appMode === "province") {
       await provinceMapRef.current?.exitProvinceMode();
     }
-    setTransitionLabel("返回寰宇星图");
+    setTransition({ label: "返回寰宇星图", dragon: false });
     setAppMode("transition");
     await Promise.all([
       chinaMapRef.current?.exitChinaMode(),
@@ -136,7 +139,7 @@ export default function Home() {
       setScenicTourActive(false);
       setTravelReplayActive(false);
       setActiveTotem(null);
-      setTransitionLabel(`进入 ${provinceName} 立体沙盘`);
+      setTransition({ label: `进入 ${provinceName} 立体沙盘`, dragon: false });
       setCurrentProvinceName(provinceName);
       setSelectedProvinceName(provinceName);
       setSelectedProvinceAdcode(adcode);
@@ -180,7 +183,7 @@ export default function Home() {
 
   const exitProvinceCityMap = useCallback(async () => {
     if (appMode !== "province") return;
-    setTransitionLabel("返回中国版图");
+    setTransition({ label: "返回中国版图", dragon: false });
     setAppMode("transition");
     await provinceMapRef.current?.exitProvinceCityMap();
     setSelectedCity(null);
@@ -261,15 +264,20 @@ export default function Home() {
     selectedProvince,
   ]);
 
-  const isGlobeMode = appMode === "globe";
+  const enteringChina = appMode === "transition" && transition.dragon;
+  const showGlobeHud = appMode === "globe" || enteringChina;
   const isMapMode = appMode === "china" || appMode === "province";
 
   return (
-    <div className={`globe-page ${isGlobeMode ? "globe-page--globe" : "globe-page--map"}`}>
+    <div className={`globe-page ${showGlobeHud ? "globe-page--globe" : "globe-page--map"}`}>
       <div className="globe-page__atmosphere" aria-hidden="true" />
       <div className="globe-page__grain" aria-hidden="true" />
 
-      <div className="globe-stage">
+      <div
+        className="globe-stage"
+        inert={enteringChina}
+        data-china-entry={enteringChina ? (revealingChina ? "reveal" : "approach") : undefined}
+      >
         <div className="globe-stage__frame" aria-hidden="true" />
 
         {/* 3D WebGL Scenes */}
@@ -336,12 +344,12 @@ export default function Home() {
           />
         )}
 
-        <TransitionVeil active={appMode === "transition"} label={transitionLabel} />
+        <TransitionVeil active={appMode === "transition"} {...transition} />
 
         {/* TOP BAR HUD — cleanly partitioned into Left / Center / Right with ZERO overlap */}
         <header className="hud-topbar">
           <div className="hud-topbar__left">
-            {isGlobeMode ? (
+            {showGlobeHud ? (
               <div className="globe-brand">
                 <p className="globe-brand__mark">✦ TIANSHU · CELESTIAL ATLAS ✦</p>
                 <h1 className="globe-page__title">天枢</h1>
@@ -374,9 +382,9 @@ export default function Home() {
           </div>
 
           <div className="hud-topbar__center">
-            {isGlobeMode && (
+            {showGlobeHud && (
               <QuickJumpBar
-                appMode={appMode}
+                appMode="globe"
                 countries={searchableCountries}
                 onSelectCountryKey={(key) => globeRef.current?.selectCountryByKey(key)}
                 onSelectProvinceName={(name) => chinaMapRef.current?.selectProvinceByName(name)}
@@ -406,7 +414,7 @@ export default function Home() {
           </div>
 
           <div className="hud-topbar__right">
-            {isGlobeMode ? (
+            {showGlobeHud ? (
               <div className="orbital-dock">
                 <div className="orbital-telemetry" aria-label="实时轨道坐标">
                   <span className="orbital-telemetry__dot" />
@@ -626,7 +634,7 @@ export default function Home() {
         )}
 
         {/* Bottom Hints (never collide with TerrainLegend) */}
-        {isGlobeMode && (
+        {showGlobeHud && (
           <div
             style={{
               position: "fixed",
@@ -644,6 +652,7 @@ export default function Home() {
               fontSize: 12,
               color: "#e8d6ad",
             }}
+            className="utc-control"
             aria-label="UTC 昼夜时间滑块"
           >
             <span>UTC {utcHourOffset === 0 ? "实时" : `${utcHourOffset > 0 ? "+" : ""}${utcHourOffset}h`}</span>
@@ -674,7 +683,7 @@ export default function Home() {
             )}
           </div>
         )}
-        {isGlobeMode && <ActionHint onEnterChina={enterChinaMode} />}
+        {showGlobeHud && <ActionHint onEnterChina={enterChinaMode} />}
         <BottomActionHint
           visible={isMapMode && mapDisplayMode !== "terrain"}
           isProvince={appMode === "province"}
@@ -683,7 +692,7 @@ export default function Home() {
         {/* Right Info / Photo Vault Drawers */}
         <CountryInfoCard
           country={selectedCountryInfo}
-          visible={isGlobeMode && !!selectedCountryInfo}
+          visible={appMode === "globe" && !!selectedCountryInfo}
           onClose={() => {
             setSelectedCountry(null);
             setSelectedCountryInfo(null);

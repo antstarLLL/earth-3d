@@ -405,7 +405,7 @@ uniform float uWetAge[${NW}]; uniform float uWetK;
  { float sx = position.x < 0.0 ? -1.0 : 1.0;       // expression: the upper lip lifts, the brow lowers, the nostrils flare
    transformed += (vec3(sx * 0.04, 0.15, 0.03) * (aM.x * uExpr.x) + vec3(-sx * 0.05, -0.14, 0.10) * (aM.y * uExpr.y) + objectNormal * (0.035 * aM.z * uExpr.z)) * uHS; }
 #endif`);
-      s.v('#include <project_vertex>', '#include <project_vertex>\n vVZ = -mvPosition.z;');
+      s.v('#include <project_vertex>', '#include <project_vertex>\n vVZ = -mvPosition.z / length(modelMatrix[0].xyz);');
       s.fHead(`varying vec3 vT; varying float vK; varying vec4 vMk; varying float vVZ; varying vec2 vWet; uniform vec3 uSc; uniform float uGlow, uPxK, uTime, uEdge, uWetD; uniform vec3 uGroove, uEmber, uFlesh, uSelf; uniform vec4 uAccent, uRim, uPearl;
 #ifdef DL_POLAR
 varying vec2 vQ;
@@ -549,7 +549,7 @@ varying vec2 vQ;
   }
 
   // ---------- the sculpt (sculpt units; z forward, y up; everything is written for x >= 0 and mirrored) ----------
-  const EYE = [0.62, 0.42, 0.70], GAZE = [0.800, 0.080, 0.595], RE = 0.190, RS = 0.228, RL = 0.214;   // eye centre, gaze, radii: ball, socket, lid shell
+  const EYE = [0.62, 0.42, 0.70], GAZE = [0.752, 0.27, 0.602], RE = 0.228, RS = 0.263, RL = 0.252;   // eye centre, gaze, radii: ball, socket, lid shell
   const NOS = [0.30, 0.19, 2.82];                                                                    // nostril
   const ymW = z => -0.36 - 0.03 * z + 0.028 * Math.sin(z * 2.7 + 0.6) * sm(0.0, 0.8, z);             // the lip line, with a slow wave
   const xU = z => lerp(0.61, 0.32, clamp((z - 0.2) / 2.22)), xL = z => lerp(0.47, 0.23, clamp((z - 0.3) / 1.9));   // tooth rows (upper, lower) along the sides
@@ -557,15 +557,15 @@ varying vec2 vQ;
   function sculpt() {
     if (share.sc) return share.sc;
     const { SU, SUB, U, sph, ell, cone, lock, rot, bound } = SD, ab = f => (x, y, z) => f(x < 0 ? -x : x, y, z);
-    const brow = lock([0.20, 0.47, 1.22], [0.68, 1.00, 0.66], [1.08, 0.86, -0.42], 0.23, 0.13);                       // overhangs the eye
+    const brow = lock([0.18, 0.50, 1.20], [0.73, 1.04, 0.62], [1.21, 0.96, -0.56], 0.20, 0.09);                       // overhangs the eye
     const crest = lock([0.60, 0.84, 0.35], [0.56, 0.98, -0.20], [0.50, 0.82, -0.85], 0.15, 0.19);                     // brow -> antler base
     const ridge = bound(SU(0.05, cone(0, 0.45, 0.92, 0, 0.24, 2.32, 0.15, 0.11), sph(0, 0.58, 1.02, 0.125), sph(0, 0.53, 1.33, 0.115), sph(0, 0.47, 1.63, 0.105), sph(0, 0.41, 1.91, 0.095), sph(0, 0.36, 2.17, 0.085)), 0, 0.42, 1.6, 0.98);
-    const zyg = lock([0.56, 0.04, 1.30], [0.98, 0.10, 0.48], [1.04, -0.02, -0.60], 0.15, 0.22);                       // cheekbone
+    const zyg = lock([0.56, 0.02, 1.30], [1.08, 0.04, 0.48], [1.19, 0.04, -0.62], 0.16, 0.23);                       // cheekbone
     const orbit = sph(EYE[0] - GAZE[0] * 0.12, EYE[1] - GAZE[1] * 0.12, EYE[2] - GAZE[2] * 0.12, 0.31);
-    const mound = ell(NOS[0], NOS[1] - 0.02, NOS[2] - 0.10, 0.17, 0.16, 0.23);
-    const nostril = rot(ell(NOS[0] + 0.05, NOS[1], NOS[2] + 0.05, 0.058, 0.085, 0.14), 0, 0.6, 0, NOS[0], NOS[1], NOS[2]);
-    const core = SU(0.22, ell(0, 0.10, -0.55, 1.00, 0.80, 1.18), sy(cone(0, -0.03, 0.15, 0, -0.12, 2.50, 0.74, 0.38), 0.80, -0.08), ell(0, 0.03, 2.72, 0.34, 0.24, 0.32),
-      cone(0.50, -0.26, 0.15, 0.27, -0.33, 2.45, 0.22, 0.14), ell(0, -0.22, 2.60, 0.35, 0.23, 0.30), ell(0.84, -0.12, -0.25, 0.40, 0.48, 0.75));
+    const mound = ell(NOS[0], NOS[1] - 0.02, NOS[2] - 0.10, 0.21, 0.18, 0.24);
+    const nostril = rot(ell(NOS[0] + 0.05, NOS[1], NOS[2] + 0.05, 0.079, 0.096, 0.15), 0, 0.6, 0, NOS[0], NOS[1], NOS[2]);
+    const core = SU(0.22, ell(0, 0.10, -0.55, 1.00, 0.80, 1.18), sy(cone(0, -0.03, 0.15, 0, -0.12, 2.50, 0.74, 0.38), 0.80, -0.08), ell(0, 0.03, 2.72, 0.415, 0.26, 0.34),
+      cone(0.50, -0.26, 0.15, 0.27, -0.33, 2.45, 0.22, 0.14), ell(0, -0.22, 2.60, 0.41, 0.23, 0.31), ell(0.84, -0.12, -0.25, 0.40, 0.48, 0.75));
     let up = SU(0.045, SU(0.10, core, brow, crest, zyg, orbit, mound), ridge);
     up = SUB(up, sph(EYE[0], EYE[1], EYE[2], RS), 0.03);
     up = SUB(up, nostril, 0.03);
@@ -657,8 +657,8 @@ varying vec2 vQ;
         for (let i = 0; i < 3; i++) { const th = rad(26 + i * 24), c = Math.cos(th), s2 = Math.sin(th), len = 0.17 - 0.02 * i + 0.03 * r();                      // incisors round the front
           list.push({ g: place(tooth(len, len * 0.24, 0.2), V(sgn * F[1] * c, y0(F[0]), F[0] + F[2] * s2), V(sgn * 0.12 * c, sgnY, 0.12 * s2), V(-sgn * c, 0, -s2)), cls: 0 }); }
       } };
-    row(up, UF, xU, 0.20, 2.10, 10, -1, z => ymW(z) + 0.05, 2.36, 0.52);
-    row(lo, LF, xL, 0.30, 1.78, 8, 1, z => ymW(z) - 0.13, 2.04, 0.43);
+    row(up, UF, xU, 0.20, 2.10, 10, -1, z => ymW(z) + 0.05, 2.36, 0.62);
+    row(lo, LF, xL, 0.30, 1.78, 8, 1, z => ymW(z) - 0.13, 2.04, 0.48);
     // gum ridges: one tube from the back of one side, round the front, to the back of the other
     const gum = (F, xs, zb, y0, rr) => { const pts = [], rad2 = []; for (let i = 0; i <= 44; i++) { const u = i / 44 * 2 - 1, a = Math.abs(u), sgn = u < 0 ? -1 : 1; let x, z;
         if (a > 0.36) { z = lerp(F[0], zb, (a - 0.36) / 0.64); x = xs(z); } else { const th = (1 - a / 0.36) * Math.PI / 2; x = F[1] * Math.cos(th); z = F[0] + F[2] * Math.sin(th); }
@@ -672,12 +672,24 @@ varying vec2 vQ;
     const t0 = performance.now(), HS = HS0, list = [], cub = (P, t, o) => { const a = (1 - t) ** 3, b = 3 * t * (1 - t) ** 2, c = 3 * t * t * (1 - t), d = t ** 3; return o.set(a * P[0][0] + b * P[1][0] + c * P[2][0] + d * P[3][0], a * P[0][1] + b * P[1][1] + c * P[2][1] + d * P[3][1], a * P[0][2] + b * P[1][2] + c * P[2][2] + d * P[3][2]).multiplyScalar(HS); };
     const branch = (segs, r0, r1, n, tA, tB, flare) => { const pts = [], rr = []; segs.forEach((P, k) => { for (let i = k ? 1 : 0; i <= n; i++) { pts.push(cub(P, i / n, new THREE.Vector3())); } });
       for (let i = 0; i < pts.length; i++) { const t = i / (pts.length - 1); rr.push((lerp(r0, r1, Math.pow(t, 0.85)) + flare * r0 * Math.exp(-t * 9)) * HS); }
-      const g = tubeGeo(pts, rr, 9, false, new THREE.Vector3(0, 0, 1)); list.push({ g, cls: 0, t0: tA, t1: tB }); list.push({ g: mirrorGeo(g), cls: 0, t0: tA, t1: tB }); };
-    branch([[[0.50, 0.58, -0.66], [0.62, 1.30, -0.72], [0.98, 1.95, -1.25], [1.08, 2.60, -2.05]], [[1.08, 2.60, -2.05], [1.18, 3.25, -2.85], [1.30, 3.75, -3.25], [1.10, 4.35, -3.55]]], 0.215, 0.018, 16, 0, 1, 0.25);   // the main beam
-    branch([[[0.60, 1.10, -0.74], [0.52, 1.60, -0.40], [0.50, 2.05, 0.05], [0.66, 2.45, 0.30]]], 0.115, 0.014, 14, 0.25, 1, 0.5);     // brow tine
-    branch([[[0.88, 1.83, -1.16], [1.30, 2.05, -1.00], [1.62, 2.55, -0.95], [1.80, 3.20, -1.20]]], 0.115, 0.014, 14, 0.40, 1, 0.5);   // outer tine
-    branch([[[1.10, 2.72, -2.22], [1.02, 3.15, -2.05], [0.86, 3.60, -2.05], [0.70, 4.05, -2.35]]], 0.095, 0.012, 12, 0.60, 1, 0.5);   // inner tine
-    branch([[[1.24, 3.48, -3.02], [1.50, 3.70, -3.10], [1.68, 4.05, -3.10], [1.72, 4.50, -2.95]]], 0.075, 0.010, 10, 0.78, 1, 0.5);   // top tine
+      const g = tubeGeo(pts, rr, 14, false, new THREE.Vector3(0, 0, 1)); list.push({ g, cls: 0, t0: tA, t1: tB }); list.push({ g: mirrorGeo(g), cls: 0, t0: tA, t1: tB }); };
+    // Root each tine on the beam's cubic so it stays joined as the crown curves back.
+    const lower = [[0.50, 0.58, -0.66], [0.62, 1.30, -0.72], [0.98, 1.95, -1.25], [1.08, 2.60, -2.05]];
+    const upper = [lower[3], [1.18, 3.25, -2.85], [1.50, 3.55, -3.85], [1.18, 4.35, -4.30]];
+    const onBeam = (curve, t) => cub(curve, t, new THREE.Vector3()).divideScalar(HS).toArray();
+    branch([lower, upper], 0.29, 0.009, 24, 0, 1, 0.25);
+    branch([[onBeam(lower, 0.25), [0.50, 1.80, -0.32], [0.68, 2.18, 0.35], [0.72, 2.66, 0.12]]], 0.15, 0.009, 16, 0.15, 1, 0.25);
+    branch([[onBeam(lower, 0.62), [1.60, 2.15, -0.90], [2.15, 2.55, -1.10], [2.08, 3.42, -1.65]]], 0.15, 0.009, 16, 0.29, 1, 0.25);
+    branch([[onBeam(upper, 0.07), [1.02, 3.15, -2.05], [0.86, 3.60, -2.05], [0.70, 4.05, -2.35]]], 0.10, 0.009, 14, 0.51, 1, 0.12);
+    branch([[onBeam(upper, 0.43), [1.78, 3.62, -3.28], [1.95, 4.02, -3.25], [1.84, 4.48, -3.12]]], 0.064, 0.006, 12, 0.65, 1, 0.06);
+    // Paired flame brows and swept cheek spurs frame the eyes in the overhead view.
+    branch([[[0.18, 0.55, 1.17], [0.71, 1.04, 1.02], [1.29, 0.88, 0.12], [1.51, 1.48, -0.67]]], 0.135, 0.006, 20, 0.20, 1, 0.20);
+    branch([[[0.76, 0.085, 0.74], [1.5, 0.02, 0.65], [1.73, 0.54, -0.36], [2.25, 0.28, -0.82]]], 0.142, 0.006, 20, 0.14, 1, 0.12);
+    // The inner brow forks around the jade. Two finer spurs sweep back under the cheek.
+    branch([[[0.04, 0.57, 1.44], [0.34, 0.74, 1.23], [0.48, 0.97, 0.68], [0.18, 1.17, 0.25]]], 0.072, 0.004, 20, 0.42, 1, 0.05);
+    branch([[[0.40, 0.76, 0.95], [0.77, 1.28, 0.67], [0.81, 0.93, 0.35], [1.09, 1.48, -0.11]]], 0.085, 0.004, 20, 0.35, 1, 0.12);
+    branch([[[0.70, -0.03, 1.14], [1.21, -0.33, 0.96], [1.64, 0.36, 0.22], [1.92, 0.57, 0.21]]], 0.072, 0.004, 18, 0.33, 1, 0.16);
+    branch([[[0.92, -0.19, 0.54], [1.24, -0.47, 0.15], [1.68, -0.08, 0.15], [2.16, -0.14, -0.52]]], 0.097, 0.005, 18, 0.30, 1, 0.18);
     share.antler = mergeToned(list); stamp('antler', t0); return share.antler;
   }
   const BUMP = `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
@@ -702,7 +714,7 @@ varying vec2 vQ;
           float ray = mix(0.40, 1.0 - smoothstep(0.08, 0.42 + 1.5 * fr, d), keep), rib = 1.0 - smoothstep(0.0, 0.14 + fr * 0.3, u);
           float edge = 1.0 - 0.26 * (1.0 - ray) * smoothstep(0.15, 0.9, t), fu = clamp(fwidth(un), 0.02, 0.5);
           diffuseColor.a *= 1.0 - smoothstep(edge - fu, edge + 0.3 * fu, u); if (diffuseColor.a < 0.02) discard;
-          dlH = (0.035 * ray + 0.05 * rib) * keep; diffuseColor.rgb *= 0.46 + 0.54 * ray + 0.30 * rib; }`);
+          dlH = (0.0016 * ray + 0.0022 * rib) * keep; diffuseColor.rgb *= 0.46 + 0.54 * ray + 0.30 * rib; }`);
       s.f('#include <normal_fragment_maps>', BUMP);
       s.f('#include <emissivemap_fragment>', `{ vec3 thru = vec3(0.0);
         #if NUM_DIR_LIGHTS > 0
@@ -721,13 +733,23 @@ varying vec2 vQ;
     return m;
   }
   function hornMat(pal) {
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.0, emissive: new THREE.Color(pal.ivoryEmis[0] * 0.6 + pal.hornSelf[0], pal.ivoryEmis[1] * 0.6 + pal.hornSelf[1], pal.ivoryEmis[2] * 0.6 + pal.hornSelf[2]) }); m.defines = { USE_UV: '' }; m.envMapIntensity = pal.env * 0.6;
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.46, emissive: new THREE.Color(pal.ivoryEmis[0] * 0.6 + pal.hornSelf[0], pal.ivoryEmis[1] * 0.6 + pal.hornSelf[1], pal.ivoryEmis[2] * 0.6 + pal.hornSelf[2]) }); m.defines = { USE_UV: '' }; m.envMapIntensity = pal.env * 1.35;
     patch(m, s => {
       s.fHead('float dlH;');
       s.f('#include <color_fragment>', `#include <color_fragment>
         { float a = vUv.y * 6.2832, rings = sin(vUv.x * 4.5 + 1.3 * sin(a * 2.0) + 0.8 * sin(vUv.x * 1.3)), flute = sin(a * 7.0 + vUv.x * 0.5);
-          dlH = 0.012 * rings + 0.008 * flute; diffuseColor.rgb *= 0.94 + 0.05 * rings + 0.03 * flute; }`);
+          // Paired ridges on each growth ring. Filter the engraving at map scale.
+          float arc = vUv.x * 4.2 + 0.45 * sin(a * 3.0 + vUv.x);
+          float band = (1.0 - smoothstep(0.08, 0.32, abs(cos(arc) - 0.56)))
+                     * (1.0 - smoothstep(0.32, 1.55, fwidth(arc)));
+          dlH = 0.00048 * rings + 0.00036 * flute + 0.00064 * band;
+          diffuseColor.rgb *= 0.84 + 0.13 * rings + 0.10 * flute;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(2.15, 1.24, 0.35), 0.8 * band);
+          totalEmissiveRadiance *= diffuseColor.rgb; }`);
       s.f('#include <normal_fragment_maps>', BUMP);
+      // Subpixel antler tips can overshoot the gold range at grazing angles.
+      s.f('#include <opaque_fragment>', `outgoingLight = clamp(outgoingLight, vec3(0.0), vec3(3.8));
+          #include <opaque_fragment>`);
     }, 'dragon2horn');
     return m;
   }
@@ -748,17 +770,18 @@ varying vec2 vQ;
           vec3 iris = mix(uEye1, uEye0, smoothstep(0.18, 0.92, r)) * (0.50 + 0.80 * fib);
           iris = mix(iris, uEye2, (1.0 - smoothstep(0.0, 0.15, abs(r - 0.36))) * 0.50);
           iris *= 1.0 - 0.88 * smoothstep(0.78, 1.0, r);
-          float py = ip.y / 0.50, hw = mix(0.105, 0.032, uSlit) * sqrt(max(0.0, 1.0 - py * py)), pup = (1.0 - smoothstep(hw, hw + 0.03, abs(ip.x))) * step(abs(py), 1.0);
+          float py = ip.y / 0.54, hw = mix(0.135, 0.048, uSlit) * sqrt(max(0.0, 1.0 - py * py)), pup = (1.0 - smoothstep(hw, hw + 0.03, abs(ip.x))) * step(abs(py), 1.0);
           float isIris = 1.0 - smoothstep(0.96, 1.04, r);
           vec3 alb = mix(uSclera * (0.55 + 0.6 * vnoise(n.xy * 9.0)), iris, isIris) * (1.0 - pup);
           float sock = smoothstep(0.0, 0.55, n.z) * mix(0.45, 1.0, smoothstep(0.70, -0.15, n.y));
           vec3 c = alb * (vec3(2.6, 1.45, 0.78) * sunK * max(dot(N, SUN_DIR), 0.0) + vec3(0.34, 0.25, 0.38) + uStorm * max(dot(N, uStormDir), 0.0)) * sock;
           c += iris * isIris * (1.0 - pup) * (0.45 + 1.5 * uGlow) * (0.4 + 0.6 * sock) + uEye1 * (1.0 - smoothstep(hw, hw + 0.22, abs(ip.x))) * isIris * (1.0 - pup) * 0.9 * uGlow;
           vec3 R = reflect(-Vw, N); float F = 0.04 + 0.96 * pow(1.0 - max(dot(N, Vw), 0.0), 5.0);
-          float s1 = pow(max(dot(N, normalize(SUN_DIR + Vw)), 0.0), 240.0) * 30.0, s2 = pow(max(dot(N, normalize(normalize(vec3(-0.35, 0.86, 0.36)) + Vw)), 0.0), 70.0) * 2.4;
+          float s1 = pow(max(dot(N, normalize(SUN_DIR + Vw)), 0.0), 320.0) * 3.2, s2 = pow(max(dot(N, normalize(normalize(vec3(-0.35, 0.86, 0.36)) + Vw)), 0.0), 70.0) * 2.4;
           c += (vec3(1.0, 0.64, 0.38) * sunK * s1 + vec3(0.52, 0.50, 0.80) * s2) * sock
              + mix(vec3(0.50, 0.16, 0.20), vec3(0.20, 0.16, 0.42), smoothstep(0.0, 0.7, R.y)) * (0.10 + 1.2 * F) * smoothstep(-0.2, 0.3, R.y) * sock;
-          gl_FragColor = vec4(c, uVis); }` });
+          // Keep the pupil legible under the map's bloom pass.
+          gl_FragColor = vec4(min(c, vec3(1.65, 2.05, 1.6)), uVis); }` });
   }
   // eyelid: a cap of the lid shell round one pole with a margin that turns in to the ball; tone 0 at the pole .. 1 at the margin
   function lidShared(pole) {
@@ -841,7 +864,7 @@ varying vec2 vQ;
           dlWet = uWetM.x; if (uWetM.y > 0.0) { float wa = clamp(aArc * uWetM.y, 0.0, ${(NW - 1.001).toFixed(3)}); int wi = int(wa); float age = mix(uWetAge[wi], uWetAge[wi + 1], wa - float(wi)); dlWet = (${HAIR_GLSL('age')}) * uWetM.z; }
           vWetM = dlWet;
           vec3 comb = normalize(mix(ez, uAir.xyz, uAir.w * (1.0 - 0.9 * dlWet)));
-          vec3 Fb = comb * mix(mix(uMShape.x, uMShape.y, uFlow), 1.25, dlWet) + vec3(0.0, -1.0, 0.0) * (uMShape.z * (0.18 + 0.82 * hv) + dlWet * (0.9 - 0.4 * uFlow)) + uLag * (1.0 - 0.8 * dlWet);
+          vec3 Fb = comb * mix(mix(uMShape.x, uMShape.y, uFlow), 1.25, dlWet) + vec3(0.0, 0.0, -1.0) * (uMShape.z * (0.18 + 0.82 * hv) + dlWet * (0.9 - 0.4 * uFlow)) + uLag * (1.0 - 0.8 * dlWet);
           Fb -= nn * (min(dot(Fb, nn), 0.0) * 0.92); Fb /= max(length(Fb), 0.35);
           float bend = mix(mix(uMBend.x, uMBend.y, uFlow) * (0.86 + 0.28 * fract(ph * 5.7)), 0.97, (uWetM.y > 0.0 ? 0.6 : 0.9) * dlWet), h = t / 6.0; vec3 acc = vec3(0.0);
           for (int i = 0; i < 6; i++) acc += dlDir((float(i) + 0.5) * h, ex, ey, ez, nn, Fb, ph, bend);
@@ -901,7 +924,7 @@ varying vec2 vQ;
       wetAge: { value: new Float32Array(NW).fill(99) }, wetK: { value: 0 }, wetH: { value: new THREE.Vector2() }, legW: { value: new THREE.Vector4() }, legP0: { value: new THREE.Vector3() }, legP1: { value: new THREE.Vector3() },
       wetMH: { value: new THREE.Vector3() }, wetMB: { value: new THREE.Vector3() } }, mats = [];
     const SC = sculpt();
-    const bodyMat = scaleMat('body', 44, 1 / 0.56, 0.56, pal, U), headMat = scaleMat('head', 48, 48 / 6.85, 0.24, pal, U), legMat = scaleMat('leg', 24, 24 / 6.85, 0.28, pal, U);
+    const bodyMat = scaleMat('body', 44, 1 / 0.56, 0.56, pal, U), headMat = scaleMat('head', 30, 30 / 6.85, 0.38, pal, U), legMat = scaleMat('leg', 16, 16 / 6.85, 0.44, pal, U);
     const ivoryMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.2, emissive: new THREE.Color(pal.ivoryEmis[0], pal.ivoryEmis[1], pal.ivoryEmis[2]) }); ivoryMat.envMapIntensity = pal.env;
     const antlerMat = hornMat(pal), finMat = frillMat(pal), mane = maneMat(pal, U, false), maneH = maneMat(pal, U, true);   // the dorsal crest (clumps placed by the motion side) and the head's own mane
     const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.0, side: THREE.DoubleSide, emissive: new THREE.Color(0, 0, 0) }); skinMat.envMapIntensity = pal.env;   // lids, frills, tongue
@@ -991,8 +1014,8 @@ varying vec2 vQ;
     // the line the head has flown when it moves (so they lag every turn), with a travelling ripple
     const wm = new THREE.MeshStandardMaterial({ vertexColors: true, alphaToCoverage: true, roughness: 0.4, emissive: new THREE.Color(pal.whiskerEmis[0], pal.whiskerEmis[1], pal.whiskerEmis[2]) }); wm.envMapIntensity = pal.env;
     const whisk = [], world = [];
-    for (const [sx, len, rr, by, bz2, amp, curl] of [[1, 17, 0.085, -0.10, 2.50, 1.0, 3.3], [-1, 17, 0.085, -0.10, 2.50, 1.0, 2.7], [1, 8, 0.050, 0.10, 2.66, 0.45, -2.4], [-1, 8, 0.050, 0.10, 2.66, 0.45, -3.0]]) {
-      const n = 46, sides = 7, g = new THREE.BufferGeometry(), pos = BA(new Float32Array((n + 1) * (sides + 1) * 3), 3), nor = BA(new Float32Array((n + 1) * (sides + 1) * 3), 3), ix = []; pos.setUsage(THREE.DynamicDrawUsage); nor.setUsage(THREE.DynamicDrawUsage);
+    for (const [sx, len, rr, by, bz2, amp, curl] of [[1, 20, 0.145, -0.06, 2.51, 1.0, 3.3], [-1, 20, 0.145, -0.06, 2.51, 1.0, 2.7], [1, 9, 0.087, 0.10, 2.66, 0.45, -2.4], [-1, 9, 0.087, 0.10, 2.66, 0.45, -3.0]]) {
+      const n = 64, sides = 9, g = new THREE.BufferGeometry(), pos = BA(new Float32Array((n + 1) * (sides + 1) * 3), 3), nor = BA(new Float32Array((n + 1) * (sides + 1) * 3), 3), ix = []; pos.setUsage(THREE.DynamicDrawUsage); nor.setUsage(THREE.DynamicDrawUsage);
       for (let i = 0; i < n; i++) for (let j = 0; j < sides; j++) { const p0 = i * (sides + 1) + j, p1 = p0 + sides + 1; ix.push(p0, p0 + 1, p1, p0 + 1, p1 + 1, p1); }
       const wc = new Float32Array((n + 1) * (sides + 1) * 4), c3 = [0, 0, 0], col = BA(wc, 4); col.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i <= n; i++) { const f = i / n, k = 0.62 + 0.38 * sm(0, 0.12, f); mixc(pal.whisker, pal.whiskerTip, Math.pow(f, 0.8), c3); for (let j = 0; j <= sides; j++) { const o = (i * (sides + 1) + j) * 4; wc[o] = c3[0] * k; wc[o + 1] = c3[1] * k; wc[o + 2] = c3[2] * k; wc[o + 3] = 1; } }   // darker at the lip, lighter toward the tip; alpha = coverage, set every frame
       g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('color', col); g.setIndex(ix); const me = new THREE.Mesh(g, wm); me.frustumCulled = false; me.castShadow = true; world.push(me);
@@ -1044,7 +1067,7 @@ varying vec2 vQ;
         U.wetK.value = (NW - 1) / LEN; wHead = wetOf(g0); wHair = hairOf(g0); U.wetH.value.set(wHead, flowOf(g0)); U.legW.value.set(wetOf(gF), flowOf(gF), wetOf(gH), flowOf(gH));
         if (own.spineAt) { own.spineAt(aF, U.legP0.value); own.spineAt(aH, U.legP1.value); }
         U.wetMH.value.set(wHair, 0, 0); U.wetMB.value.set(0, (NW - 1) / LEN, arcOn); }
-      ivoryMat.roughness = lerp(0.3, 0.10, wHead); antlerMat.roughness = lerp(0.62, 0.20, wHead); antlerMat.color.setScalar(1 - 0.40 * wHead); finMat.roughness = lerp(0.5, 0.16, wHead); finMat.color.setScalar(1 - 0.42 * wHead);
+      ivoryMat.roughness = lerp(0.3, 0.10, wHead); antlerMat.roughness = lerp(0.32, 0.20, wHead); antlerMat.color.setScalar(1 - 0.40 * wHead); finMat.roughness = lerp(0.5, 0.16, wHead); finMat.color.setScalar(1 - 0.42 * wHead);
       skinMat.roughness = lerp(0.56, 0.20, wHead); wm.roughness = lerp(0.4, 0.14, wHair); wm.color.setScalar(1 - 0.45 * wHair);
       // the head mane streams down the air the head is moving through and swings against the head's own acceleration (both from the rail: pure in t)
       if (own && own.headAt) { own.headAt(t - 0.1, vA); own.headAt(t + 0.1, vB); own.headAt(t, v0); vD.subVectors(vA, vB); const sp = vD.length() / 0.2, A4 = U.air.value;
@@ -1065,28 +1088,29 @@ varying vec2 vQ;
       const s0 = st.s, hasPath = !!(own && own.pathAt), cam = G.camera.position, pxw = SH.pxk.value;
       for (const w of whisk) {
         const P2 = w.pos.array, N2 = w.nor.array, C2 = w.col.array, n = w.n, sd = w.sides, seg = w.len / n;
-        v0.copy(w.base).applyMatrix4(group.matrixWorld); v1.copy(w.dir).applyQuaternion(group.quaternion); vS.crossVectors(st.up, st.fwd).multiplyScalar(w.sx);
+        v0.copy(w.base).applyMatrix4(group.matrix); v1.copy(w.dir).applyQuaternion(group.quaternion); vS.crossVectors(st.up, st.fwd).multiplyScalar(w.sx);
         let px = v0.x, py = v0.y, pz = v0.z; vN.copy(st.up);
         for (let i = 0; i <= n; i++) {
           const f = i / n, e = sm(0.0, 0.15, f);
           // where the air goes: the head's own axis near the root, the line it has flown further out
           if (hasPath) { const l = f * w.len; own.pathAt(s0 - l - 2, vA); own.pathAt(s0 - l + 2, vB); vD.subVectors(vA, vB); if (vD.lengthSq() < 1e-6) vD.copy(st.fwd).multiplyScalar(-1); else vD.normalize(); } else vD.copy(st.fwd).multiplyScalar(-1);
+          if (st.wind) vD.lerp(st.wind, f * 0.84).normalize();
           vD.multiplyScalar(0.35 + 0.65 * f).addScaledVector(st.fwd, -0.65 * (1 - f)).normalize();
           // hover: out to the side, down, back, the tip lifting
           const dn = w.amp * (0.95 * Math.sin(Math.PI * Math.min(1, f / 0.62)) * (1 + 1.1 * wHair) - 0.60 * sm(0.62, 1.0, f) * (1 - wHair));     // wet: a heavy rope, no lifted tip
           vA.copy(vS).multiplyScalar(1 - 0.85 * sm(0, 0.6, f)).addScaledVector(st.fwd, -(0.15 + 0.75 * sm(0.1, 0.7, f))); vA.y -= dn;
           // flight: a streamer
-          vT.copy(vS).multiplyScalar(0.45 * (1 - f) * (1 - f)).add(vD); vT.y -= 0.10 * Math.sin(Math.PI * f);
+          vT.copy(vS).multiplyScalar(1.26 * (1 - f) * (1 - f)).add(vD); vT.y -= 0.10 * Math.sin(Math.PI * f);
           vT.normalize().multiplyScalar(flow).addScaledVector(vA.normalize(), 1 - flow).normalize().multiplyScalar(e).addScaledVector(v1, 1 - e);
-          vT.y += e * w.amp * (0.10 + 0.10 * flow) * f * Math.sin(f * 4.4 - t * (1.7 + 1.6 * flow) + w.ph);
-          vT.addScaledVector(vS, e * w.amp * 0.10 * f * Math.sin(f * 3.6 - t * (1.3 + 1.2 * flow) + w.ph * 2)).normalize();
+          vT.y += e * w.amp * (0.10 + 0.10 * flow) * f * Math.sin(f * 4.4 - t * 2.86 + w.ph);
+          vT.addScaledVector(vS, e * w.amp * (0.12 + 0.12 * flow) * f * Math.sin(f * 3.6 - t * 2.15 + w.ph * 2)).normalize();
           // a standing S the pose cannot iron out (when the head rears, "back" and "down" are one line), and a curled tip
-          vT.addScaledVector(vS, e * (0.26 + 0.30 * f) * Math.sin(f * 5.4 + w.ph * 0.7)).addScaledVector(st.up, e * (0.24 + 0.16 * f) * Math.sin(f * 4.1 + 1.1 + w.ph)).normalize();
+          vT.addScaledVector(vS, e * (0.52 + 0.32 * f) * Math.sin(f * 5.4 + w.ph * 0.7)).addScaledVector(st.up, e * (0.24 + 0.16 * f) * Math.sin(f * 4.1 + 1.1 + w.ph)).normalize();
           if (f > 0.70) { const cu = w.curl * Math.pow((f - 0.70) / 0.30, 1.6); vA.copy(st.up).addScaledVector(vS, 0.55); vA.addScaledVector(vT, -vA.dot(vT)); if (vA.lengthSq() > 1e-6) vT.multiplyScalar(Math.cos(cu)).addScaledVector(vA.normalize(), Math.sin(cu)); }
           if (i > 0) { px += vT.x * seg; py += vT.y * seg; pz += vT.z * seg; }
           vN.addScaledVector(vT, -vN.dot(vT)); if (vN.lengthSq() < 1e-6) vN.copy(st.fwd).addScaledVector(vT, -st.fwd.dot(vT)); vN.normalize(); vB.crossVectors(vT, vN);
           // swells at the lip, thins to a hair; never under 1.2 px wide on screen: what it lacks in width it gives up in coverage, so the far end fades instead of breaking into dashes
-          const rt = w.r * (0.10 + 0.90 * Math.pow(1 - f, 1.4)) * (1 + 0.5 * Math.exp(-f * 10)) * KH * (1 - sm(0.94, 1.0, f)), rmin = 0.6 * pxw * Math.hypot(px - cam.x, py - cam.y, pz - cam.z), rr = Math.max(rt, rmin), cov = Math.min(1, rt / rmin);
+          const rt = w.r * (0.20 + 0.80 * Math.pow(1 - f, 1.25)) * (1 + 0.5 * Math.exp(-f * 10)) * KH * (1 - sm(0.94, 1.0, f)), rmin = 0.6 * pxw * Math.hypot(px - cam.x, py - cam.y, pz - cam.z), rr = Math.max(rt, rmin), cov = Math.min(1, rt / rmin);
           for (let j = 0; j <= sd; j++) { const a = j / sd * TAU, c = Math.cos(a), s = Math.sin(a), o2 = (i * (sd + 1) + j) * 3, nx = vN.x * c + vB.x * s, ny = vN.y * c + vB.y * s, nz = vN.z * c + vB.z * s;
             P2[o2] = px + nx * rr; P2[o2 + 1] = py + ny * rr; P2[o2 + 2] = pz + nz * rr; N2[o2] = nx; N2[o2 + 1] = ny; N2[o2 + 2] = nz; C2[(i * (sd + 1) + j) * 4 + 3] = cov; }
         }
@@ -1098,6 +1122,9 @@ varying vec2 vQ;
     const legR = painted(sLeg, (x, y, z, nx, ny, nz, o) => {
       const tk = sm(0.035, -0.012, SC.talons(x, y, z)), toeS = sm(-2.92, -3.18, y) * (1 - tk), fn = sm(0.06, -0.02, SC.fin(x, y, z));
       mixc(pal.body, pal.deep, 0.35 * sm(-0.2, 0.7, -nx), o); mix3(o, pal.frill[1], fn * 0.75); mix3(o, pal.skin, toeS * 0.75); o[6] = toeS * 0.85;
+      const cuff = Math.abs(y + 2.28 - 0.16 * nz);
+      mix3(o, pal.deep, 0.72 * sm(-0.1, -1.6, y) * sm(-3, -2.6, y));
+      mix3(o, pal.crest, sm(0.12, 0.04, Math.abs(cuff - 0.22)));
       if (tk > 0) { mix3(o, pal.claw, tk); mix3(o, pal.clawTip, tk * sm(-3.75, -4.3, y)); o[5] = tk; o[6] *= 1 - tk; }
     });
     if (!share.legM) { const p = new Float32Array(sLeg.position.array), nn = new Float32Array(sLeg.normal.array), ix = sLeg.index.array.slice(), q = new Float32Array(sLeg.aQ.array);
@@ -1125,57 +1152,558 @@ varying vec2 vQ;
   return { PAL, make, HS0, SH };
 })();
 
+// Rest pose: +X across the spine, +Y dorsal, -Z from the head to the tail.
+// All surfaces share one draw call. The only dynamic buffer is a row of
+// four RGBA texels (side, up, forward, centre) per spine station.
+function makeLoongBody(length, segments, radius, seed, phase) {
+  const frames = new THREE.DataTexture(
+    new Float32Array((segments + 1) * 16), 4, segments + 1,
+    THREE.RGBAFormat, THREE.FloatType,
+  );
+  const positions = [], colors = [], finish = [], indices = [];
+  const random = rng(seed);
+  const pearl = [1.06, 1.09, 1.04], jade = [0.04, 0.27, 0.30];
+  const gold = [1.48, 0.72, 0.16], honey = [0.51, 0.17, 0.028];
+  const blend = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 
-// Custom White-Gold Celestial Loong palette inspired by the user's reference artwork
+  function vertex(a, x, y, tint, shade, gilding, flutter = 0, detail = 0, across = 0) {
+    positions.push(x, y, -a);
+    colors.push(tint[0] * shade, tint[1] * shade, tint[2] * shade);
+    finish.push(gilding, flutter, detail, across);
+  }
+  function skin(a, angle, lift, tint, shade, gilding, detail = 0, across = 0) {
+    const r = radius(a) * (1 + lift);
+    vertex(a, r * Math.cos(angle), r * Math.sin(angle) * 0.94, tint, shade, gilding, 0, detail, across);
+  }
+  function grid(rows, cols, sample) {
+    const start = positions.length / 3;
+    for (let i = 0; i <= rows; i++) {
+      for (let j = 0; j <= cols; j++) {
+        sample(i / rows, (j / cols) * 2 - 1, i);
+        if (i === rows || j === cols) continue;
+        const p = start + i * (cols + 1) + j, q = p + cols + 1;
+        indices.push(p, q, p + 1, p + 1, q, q + 1);
+      }
+    }
+  }
+
+  // A continuous undercoat closes the gaps when the outside of a bend opens.
+  grid(segments, 48, (t, w) => {
+    const phi = Math.PI * w;
+    skin(t * length, phi, -0.018, blend(jade, honey, sm(-0.4, -0.65, Math.sin(phi))), 0.68, 0);
+  });
+
+  // The back of each plate sits on top of the next staggered row. The
+  // closely spaced last rings turn down to form a narrow rolled gold lip.
+  const lip = [0, 0.30, 0.58, 0.80, 0.90, 0.965, 1, 1];
+  const relief = [-0.02, 0.012, 0.046, 0.079, 0.094, 0.092, 0.078, -0.02];
+  const belly = [0, 0.34, 0.68, 0.86, 0.95, 1, 1];
+  const bellyLift = [-0.01, 0.02, 0.04, 0.055, 0.064, 0.05, -0.02];
+  const pitch = TAU / 20;
+  for (let a = 0, row = 0; a < length - 3; row++) {
+    const step = Math.max(0.70, radius(a) * 0.325);
+    const half = row % 2 ? 6.5 : 7;
+    for (let k = -half; k <= half; k++) {
+      const phi = Math.PI * 0.5 + k * pitch;
+      const azure = 0.10 + 0.84 * sm(4.7, 0.2, Math.abs(k));
+      const gilded = Math.abs(k) === half || Math.abs(k) < 0.8;
+      const tint = gilded ? gold : blend(pearl, jade, azure);
+      const brightness = 0.92 + 0.13 * random();
+      grid(lip.length - 1, 8, (_, w, i) => {
+        const edge = Math.abs(w), t = lip[i];
+        const along = a + step * (t * 1.66 - 0.50 - 0.56 * Math.pow(edge, 1.8));
+        const ridge = 0.024 * (1 - edge) * t;
+        const bevel = sm(0.87, 0.99, t);
+        const shade = brightness * (0.31 + 0.76 * t) * (1 - 0.28 * edge * edge);
+        skin(Math.max(0, along), phi + w * pitch * 0.52, relief[i] + ridge,
+          blend(tint, gold, bevel * 0.82), shade, gilded ? 1 : bevel, t, w);
+      });
+    }
+    // One broad, bowed ventral scute for each pair of scale rows.
+    if (row % 2 === 0) grid(6, 20, (_, w, i) => {
+      const t = belly[i];
+      const lift = bellyLift[i];
+      skin(Math.min(length, a + step * (2.18 * t + 0.36 * (1 - w * w))),
+        -Math.PI / 2 + w * 1.04, lift, blend([1.15, 0.86, 0.51], gold, sm(0.87, 1, t)), 0.58 + 0.5 * t, 0.45);
+    });
+    a += step;
+  }
+
+  // Folded lanceolate fins with a raised rib. Long paired pennants fan out
+  // from the tail and inherit the same bend and roll as the last vertebrae.
+  function fin(a, phi, span, height, width, curl, pale, flutter) {
+    const rib = random() * TAU;
+    grid(span > 14 ? 36 : 14, 8, (t, w) => {
+      const s = a + span * t, edge = Math.abs(w);
+      const plume = Math.sin(Math.PI * Math.pow(t, 0.72));
+      const flick = curl * (0.45 * Math.sin(t * TAU - 0.4) + t * t);
+      const mid = height * (0.58 * t + 0.42 * Math.sin(t * 2.42) + flick);
+      const r = radius(s) * 0.90 + mid + plume * width * w;
+      const lateral = width * plume * (0.36 * (1 - edge) + 0.18 * Math.sin(t * 6 + rib));
+      const border = sm(0.63, 1, edge) + 0.38 * (1 - sm(0, 0.34, edge));
+      const base = blend(pale ? jade : honey, pale ? pearl : gold, sm(0.02, 0.74, t));
+      const color = blend(base, [1.7, 1.02, 0.3], border);
+      vertex(s, r * Math.cos(phi) - lateral * Math.sin(phi), r * Math.sin(phi) + lateral * Math.cos(phi),
+        color, 0.7 + 0.55 * t, pale ? border : 1, flutter * t * t, -edge);
+    });
+  }
+  for (let a = 9; a < length - 22; a += 3.6) {
+    const h = (0.74 + 0.36 * Math.cos(a * 0.30) ** 2) * radius(a);
+    fin(a, Math.PI / 2, 8.8 + h, 1.25 * h, 1.85, 0.41, false, 0.55);
+    if (a < 36 || a > length - 49) {
+      for (const side of [-1, 1]) fin(a, Math.PI / 2 + side * 0.94, 15, 0.9 * h, 1.12, 0.5, true, 1.1);
+    }
+  }
+  for (let i = -5; i <= 5; i++) {
+    const fan = Math.abs(i) / 5;
+    fin(length - 32 + 7 * fan, Math.PI / 2 + i * 0.50, 32 - 9 * fan,
+      12 - 4 * fan, 2.4 - fan, 0.62 + 0.3 * Math.sin(i * 4), i % 2 !== 0, 2.5);
+  }
+
+  // Slim gold pinions trace the outside of the split tail.
+  for (const side of [-1, 1]) {
+    fin(length - 36, Math.PI / 2 + side * 1.19, 35, 14.4, 0.85, 0.82, false, 2.9);
+    fin(length - 28, Math.PI / 2 + side * 1.87, 27, 10.6, 0.60, 0.57, false, 1.7);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("aFinish", new THREE.Float32BufferAttribute(finish, 4));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  patch(material, shader => {
+    shader.sh.uniforms.uSpine = { value: frames };
+    shader.sh.uniforms.uBeat = phase;
+    shader.vHead(`
+      uniform sampler2D uSpine;
+      uniform float uTime, uBeat;
+      attribute vec4 aFinish;
+      centroid varying float vGold, vDetail, vPulse, vAcross;
+      vec3 station(int col, int row, float t) {
+        return mix(texelFetch(uSpine, ivec2(col, row), 0).xyz,
+                   texelFetch(uSpine, ivec2(col, row + 1), 0).xyz, t);
+      }`);
+    shader.v("#include <beginnormal_vertex>", `
+      float s = clamp(-position.z * ${(segments / length).toFixed(8)}, 0., ${segments}.0);
+      int i = min(int(s), ${segments - 1});
+      float t = s - float(i);
+      mat3 frame = mat3(station(0,i,t), station(1,i,t), station(2,i,t));
+      vec3 objectNormal = normalize(frame * normal);
+      vGold = aFinish.x;
+      vDetail = aFinish.z;
+      vAcross = aFinish.w;
+      // One glint travels from the nape to the tail on each surge.
+      vPulse = pow(0.5 + 0.5 * cos(uBeat - 2.8 * s / ${segments}.0), 48.0);`);
+    shader.v("#include <begin_vertex>", `
+      float phase = 2.9 * uTime + 0.23 * position.z + position.x * 0.13;
+      vec2 offset = position.xy + aFinish.y * (1.0 + 0.55 * vPulse) * vec2(sin(phase), 0.65 * cos(phase * 1.2));
+      vec3 transformed = station(3,i,t) + frame * vec3(offset, 0.0);`);
+    shader.fHead("centroid varying float vGold, vDetail, vPulse, vAcross;");
+    // At grazing angles a scale can cover just one MSAA sample. Centroid
+    // interpolation keeps its metalness in range even on subpixel slivers.
+    // Fade the engraved arcs and fin rays as they approach a pixel.
+    shader.f("#include <color_fragment>", `#include <color_fragment>
+      diffuseColor.rgb = clamp(diffuseColor.rgb, vec3(0.), vec3(2.2));
+      float footprint = fwidth(vDetail);
+      float lines = vDetail < 0.0 ? 0.09 * sin(vDetail * 54.0) : 0.06 * cos(vDetail * 43.0);
+      diffuseColor.rgb *= 1.0 + lines * (1.0 - smoothstep(0.025, 0.072, footprint));
+      // A cut line just inside each rim, with a tiny gilt lozenge on the keel.
+      float cut = abs(vDetail - 0.815);
+      float lozenge = cut + 0.38 * abs(vAcross);
+      float aa = clamp(0.5 * footprint, 0.006, 0.1);
+      float lod = 1.0 - smoothstep(0.07, 0.23, footprint);
+      float arc = 1.0 - smoothstep(0.023 - aa, 0.023 + aa, cut);
+      float inlay = 1.0 - smoothstep(0.094 - aa, 0.094 + aa, lozenge);
+      diffuseColor.rgb *= 1.0 - 0.44 * arc * lod;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.82, 0.92, 0.22), inlay * lod);`);
+    shader.f("#include <metalnessmap_fragment>", "float metalnessFactor = mix(0.07, 0.53, vGold);");
+    shader.f("#include <roughnessmap_fragment>", "float roughnessFactor = mix(0.42, 0.29, vGold);");
+    shader.f("#include <emissivemap_fragment>", `
+      float fresnel = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+      totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(0.14,0.17,0.19),vec3(0.36,0.30,0.17),vGold)
+        + fresnel * mix(vec3(0.12,0.29,0.32),vec3(0.60,0.30,0.06),vGold)
+        + vPulse * mix(vec3(0.08,0.22,0.21), vec3(1.1,0.51,0.09), vGold) * (0.45 + fresnel);`);
+    // A pinprick reflection should sparkle, without flooding the bloom pass.
+    shader.f("#include <opaque_fragment>", `
+      outgoingLight = min(outgoingLight, vec3(4.0));
+      #include <opaque_fragment>`);
+  }, "loong-plates");
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = "loong-scales-and-fins";
+  mesh.frustumCulled = false;
+  return { mesh, frames };
+}
+
+// A faceted jade drop set in a double gold rim. The concentric rings are
+// built in the head sculpt's coordinates so the jewel follows its pitch.
+function makeBrowJewel(unit) {
+  const shade = [0.38, 0.10, 0.018], gold = [1.98, 1.09, 0.20];
+  const rings = [
+    [1.04, -0.19, shade], [1.04, -0.01, gold], [0.96, 0.025, gold],
+    [0.88, 0.00, shade], [0.80, 0.044, gold], [0.73, 0.042, gold],
+    [0.72, 0.027, [0.002, 0.065, 0.045]], [0.61, 0.090, [0.006, 0.44, 0.24]],
+    [0.34, 0.135, [0.018, 1.10, 0.63]], [0, 0.15, [0.39, 1.56, 1.13]],
+  ];
+  const positions = [], colors = [], indices = [], sides = 24;
+  rings.forEach(([r, h, tint], i) => {
+    for (let j = 0; j < sides; j++) {
+      const angle = TAU * j / sides, z = Math.cos(angle);
+      positions.push(0.265 * r * Math.sin(angle) * (1 - 0.32 * z), h, 0.54 * r * z);
+      colors.push(...tint);
+      if (i === 0) continue;
+      const a = (i - 1) * sides + j, b = (i - 1) * sides + (j + 1) % sides;
+      indices.push(a, b, a + sides);
+      if (i < rings.length - 1) indices.push(b, b + sides, a + sides);
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  const gem = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+    flatShading: true, vertexColors: true, metalness: 0.37, roughness: 0.22,
+  }));
+  gem.name = "loong-brow-jade";
+  gem.position.set(0, 0.81, 0.89).multiplyScalar(unit);
+  gem.rotation.x = 0.41;
+  gem.scale.setScalar(unit);
+  return gem;
+}
+
+// A short record of the tail's actual flight, in the same format as the
+// spine texture. Sample at fixed times so the wake lasts as long at 30 or 120 Hz.
+function makeLoongWake(group, frames, seed) {
+  const count = 72, hz = 30;
+  const history = new Float32Array((count + 2) * 16);
+  const texture = new THREE.DataTexture(history, 4, count + 2, THREE.RGBAFormat, THREE.FloatType);
+  const tail = frames.image.data.subarray(-16 * 11, -16 * 10);
+  const uniforms = {
+    uSpine: { value: frames }, uHistory: { value: texture }, uTime: G.uTime,
+    uRoll: { value: -1 }, uPhase: { value: 0 }, uLength: { value: 0 }, uHeight: { value: 0 }, uEnergy: { value: 0 },
+  };
+  let sampleTime = 0, start = 0, last = -Infinity;
+  function update(t, energy, rollAge) {
+    uniforms.uRoll.value = rollAge < 2.2 ? rollAge : -1;
+    if (t < last || t - last > 0.12) {
+      // A visibility change or seek must not draw a chord across the map.
+      for (let i = 0; i < history.length; i += 16) history.set(tail, i);
+      start = sampleTime = t;
+    }
+    while (sampleTime + 1 / hz <= t) {
+      sampleTime += 1 / hz;
+      history.copyWithin(32, 16, history.length - 16);
+      const weight = (sampleTime - last) / (t - last);
+      for (let i = 0; i < 16; i++) history[16 + i] = lerp(history[i], tail[i], weight);
+    }
+    last = t;
+    history.set(tail);
+    texture.needsUpdate = true;
+    uniforms.uPhase.value = (t - sampleTime) * hz;
+    uniforms.uLength.value = Math.min(1, (t - start) * hz / count);
+    uniforms.uHeight.value = Post.H;
+    uniforms.uEnergy.value = energy;
+  }
+
+  const field = `
+    uniform sampler2D uSpine, uHistory;
+    uniform float uTime, uPhase, uLength, uHeight, uEnergy;
+    vec3 follow(bool trail, float u, vec2 offset) {
+      float row = clamp(u, 0., 1.) * float(textureSize(uSpine, 0).y - 1);
+      if (trail) {
+        float age = clamp(u, 0., uLength) * ${count}.0;
+        row = age < uPhase ? age / max(0.0001, uPhase) : 1.0 + age - uPhase;
+      }
+      int i = int(row);
+      vec3 basis[3];
+      for (int k = 0; k < 3; ++k) {
+        ivec2 p = ivec2(k == 2 ? 3 : k, i), q = p + ivec2(0, 1);
+        vec3 a = trail ? texelFetch(uHistory, p, 0).xyz : texelFetch(uSpine, p, 0).xyz;
+        vec3 b = trail ? texelFetch(uHistory, q, 0).xyz : texelFetch(uSpine, q, 0).xyz;
+        basis[k] = mix(a, b, fract(row));
+      }
+      return basis[2] + basis[0] * offset.x + basis[1] * offset.y;
+    }
+  `;
+  const shared = { uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+
+  // Two silk threads curl around the shoulders. Three tapering filaments
+  // emerge from the tail fan and hang in the air after a turn.
+  const strips = new THREE.BufferGeometry(), points = [], indices = [];
+  for (let j = 0; j < 5; j++) {
+    for (let i = 0; i <= count; i++) {
+      const p = points.length / 3;
+      points.push(i / count, -1, j, i / count, 1, j);
+      if (i < count) indices.push(p, p + 1, p + 2, p + 2, p + 1, p + 3);
+    }
+  }
+  strips.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  strips.setIndex(indices);
+  const silk = new THREE.Mesh(strips, new THREE.ShaderMaterial({
+    ...shared, side: THREE.DoubleSide, forceSinglePass: true,
+    vertexShader: field + `
+      varying vec2 vUv;
+      varying float vFade, vJade;
+      vec3 path(float t, float id) {
+        bool trail = id < 3.0;
+        float angle = id * 2.094 + 0.68 * sin(t * 7.2 - uTime * 1.75) + t * 2.9;
+        float radius = 3.0 + sin(t * 3.14159) * (3.5 + id);
+        float u = t * (1.0 - 0.14 * id);
+        if (!trail) {
+          u = 0.04 + t * 0.32;
+          angle = (id - 3.0) * 3.14159 + 0.78 * sin(t * 6.0 - uTime * 1.83);
+          radius = 6.5 + sin(t * 3.14159) * 5.0;
+        }
+        vec3 p = follow(trail, u, radius * vec2(cos(angle), sin(angle)));
+        return (modelViewMatrix * vec4(p, 1.0)).xyz;
+      }
+      void main() {
+        float t = position.x, id = position.z;
+        vec3 p = path(t, id);
+        vec2 tangent = path(min(1., t + 0.015), id).xy - path(max(0., t - 0.015), id).xy;
+        vec2 side = vec2(-tangent.y, tangent.x) / max(length(tangent), 0.0001);
+        float width = (id < 3. ? 4.8 : 3.3) * (1.0 - 0.62 * t);
+        p.xy += side * position.y * width * length(modelViewMatrix[0].xyz);
+        vUv = position.xy;
+        vJade = float(id == 1. || id == 4.);
+        vFade = smoothstep(0., 0.14, t) * (1. - smoothstep(0.28, 1., t));
+        if (id < 3.) vFade *= smoothstep(0., 0.08, uLength - t * (1. - 0.14 * id));
+        else vFade *= 0.22 + 0.45 * uEnergy;
+        gl_Position = projectionMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: GLSL_NOISE + `
+      uniform float uTime, uEnergy;
+      varying vec2 vUv;
+      varying float vFade, vJade;
+      void main() {
+        float t = vUv.x, d = min(1., abs(vUv.y));
+        float width = max(0.041, fwidth(vUv.y) * 0.75);
+        float core = exp(-d * d / (width * width)) * (0.041 / width);
+        float veil = vnoise(vec2(t * 9.0 - uTime, vUv.y * 2.4 + sin(t * 12.0)));
+        float mist = (0.034 + veil * 0.14) * pow(1. - d, 2.0);
+        vec3 tint = mix(vec3(1., 0.51, 0.115), vec3(0.18, 0.82, 0.88), vJade);
+        vec3 glow = tint * (mist + 0.14 * exp(-d * 10.)) + (tint + 0.24) * core;
+        gl_FragColor = vec4(glow, clamp(vFade, 0., 1.) * (0.62 + 0.55 * uEnergy));
+      }
+    `,
+  }));
+  silk.name = "loong-silk";
+
+  // Seeded motes drift outwards, with occasional four-point glints.
+  const sparks = new THREE.BufferGeometry(), seeds = [], random = rng(seed + 1);
+  const variations = [];
+  for (let i = 0; i < 300; i++) {
+    seeds.push(random(), random(), random());
+    variations.push(random(), random());
+  }
+  sparks.setAttribute("aGlint", new THREE.Float32BufferAttribute(variations, 2));
+  sparks.setAttribute("position", new THREE.Float32BufferAttribute(seeds, 3));
+  const dust = new THREE.Points(sparks, new THREE.ShaderMaterial({
+    ...shared,
+    vertexShader: field + `
+      varying vec3 vTint;
+      varying float vStar;
+      uniform float uRoll;
+      attribute vec2 aGlint;
+      void main() {
+        bool burst = uRoll >= 0. && position.y > .52;
+        bool trail = !burst && position.y < 0.57;
+        float age = fract(position.x + uTime * (trail ? ${(hz / count).toFixed(8)} : 0.54));
+        float a = 6.283 * position.z + age * 2.4;
+        float r = (trail ? 3.0 : 4.5) + age * (9. + 13. * position.y);
+        float u = trail ? age : 0.06 + 0.76 * fract(position.y * 13.4) + age * 0.13;
+        if (burst) {
+          u = 0.05 + position.x * 0.86;
+          age = clamp((uRoll - u * .9) / 1.32, 0., 1.);
+          r = 5. + (35. + 20. * aGlint.y) * (1. - pow(1. - age, 2.));
+          a = position.z * 6.283 + age;
+        }
+        vec3 p = follow(trail, u, r * vec2(cos(a), sin(a)));
+        p.y += age * age * 6.0;
+        vec4 mv = modelViewMatrix * vec4(p, 1.);
+        float fade = smoothstep(0., 0.12, age) * (1. - smoothstep(0.40, 1., age));
+        if (trail) fade *= smoothstep(0., 0.08, uLength - age);
+        float blink = 0.5 + 0.5 * sin((3.8 + 2.0 * aGlint.y) * uTime + 40. * position.z);
+        vStar = smoothstep(0.875, 1., aGlint.x) * pow(blink, 3.);
+        float size = 1.1 + aGlint.x * 1.65 + 3.6 * vStar;
+        float pixels = 0.5 * uHeight * projectionMatrix[1].y * length(modelViewMatrix[0].xyz);
+        gl_PointSize = clamp(size * pixels / max(-mv.z, 0.1), 1., 64.);
+        gl_Position = projectionMatrix * mv;
+        vTint = mix(vec3(1.55, 0.75, 0.12), vec3(0.23, 1.25, 1.2), step(0.77, aGlint.y));
+        if (burst) vTint = vec3(2., 1.1, .20);
+        vTint *= fade * (0.35 + blink) * (0.63 + 0.78 * uEnergy);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vTint;
+      varying float vStar;
+      void main() {
+        vec2 q = abs(2. * gl_PointCoord - 1.);
+        float d = length(q);
+        float flare = exp(-min(q.x, q.y) * 31.) * max(0., 1. - d);
+        float light = 1.4 * exp(-d * d * 48.) + 0.14 * exp(-d * d * 5.);
+        gl_FragColor = vec4(vTint * (light + vStar * flare * 2.2), 1.);
+      }
+    `,
+  }));
+  dust.name = "loong-stardust";
+  dust.frustumCulled = false;
+  dust.renderOrder = 41;
+  group.add(silk, dust);
+  return { update, dispose: () => texture.dispose() };
+}
+
+// Guide in the rig's Y-up space. Resample the path by distance, not by
+// frame count, so a fast turn reaches the tail at the same place at any FPS.
+function makeLoongGuidance(spine, step, count) {
+  const path = Array.from({ length: count + 1 }, () => new THREE.Vector3());
+  const next = new THREE.Vector3(), goal = new THREE.Vector3(), centre = new THREE.Vector3();
+  const dir = new THREE.Vector3(), forward = new THREE.Vector3();
+  const side = new THREE.Vector3(), up = new THREE.Vector3();
+  const frame = new THREE.Matrix4(), twist = new THREE.Matrix4();
+  let heading = 0, speed = 0, start = 0, release = null, active = false, bank = 0;
+  const angleDelta = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+  function steer(t, dt, target) {
+    const nose = path[0];
+    const elapsed = release === null ? 0 : t - release;
+    // Approach on a tangent. At the pearl the desired bearing becomes
+    // perpendicular to the radius, avoiding a hard stop or a reversal.
+    if (target) goal.copy(target);
+    else goal.fromArray(spine, 12).addScaledVector(forward.fromArray(spine, 8), 12);
+    const dx = goal.x - nose.x, dz = goal.z - nose.z, d = Math.hypot(dx, dz);
+    const radius = 34;
+    const arc = target ? Math.atan2(0.57 * radius, d - radius) : 0;
+    const error = angleDelta(Math.atan2(dz, dx) - arc - heading);
+    const turn = clamp(error * 5.4, -2.55, 2.55);
+    heading += turn * dt;
+    bank = lerp(bank, turn * 0.21, 1 - Math.exp(-5 * dt));
+    const cruise = target ? 48 + 23 * sm(44, 105, d) : clamp(d * 1.6, 19, 63);
+    speed = lerp(speed, cruise * (1 - 0.45 * sm(0.7, 2.4, Math.abs(error))), 1 - Math.exp(-4 * dt));
+    const lift = goal.y + 4.8 * Math.sin(2.35 * t) + 3 * Math.sin(heading * 3);
+    const dy = clamp((lift - nose.y) * 2.8, -speed * 0.45, speed * 0.45);
+    next.set(Math.cos(heading) * speed, dy, Math.sin(heading) * speed).multiplyScalar(dt).add(nose);
+    // Ease into the moving orbit. The neck joins first, the tail follows.
+    if (!target) {
+      goal.fromArray(spine, 12);
+      next.lerp(goal, 1 - Math.exp(-dt * 9 * sm(0.55, 2.45, elapsed)));
+    }
+    const advance = next.distanceTo(nose) / step;
+    if (advance > 0.00001) {
+      for (let i = count; i > 0; i--) {
+        const p = i - advance;
+        if (p <= 0) path[i].lerpVectors(next, nose, i / advance);
+        else {
+          const k = Math.floor(p);
+          path[i].lerpVectors(path[k], path[k + 1], p - k);
+        }
+      }
+      nose.copy(next);
+    }
+    centre.fromArray(spine, 12).lerp(nose, 1 - sm(1.3, 2.7, elapsed));
+    for (let i = 0; i <= count; i++) {
+      const k = i * 16, lag = i / count;
+      const amount = 1 - sm(0.7 + lag * 2.8, 2.8 + lag * 2.8, elapsed);
+      // Preserve the length of every bone, even while joining two curves.
+      dir.subVectors(path[Math.max(0, i - 2)], path[Math.min(count, i + 2)]).normalize();
+      forward.fromArray(spine, k + 8).lerp(dir, amount).normalize();
+      if (i) centre.addScaledVector(forward, -step);
+      side.set(forward.z, 0, -forward.x).normalize();
+      const oldBank = Math.asin(clamp(spine[k + 1], -1, 1));
+      const roll = bank + 0.24 * Math.sin(t * 2.4 - lag * 11);
+      side.applyAxisAngle(forward, lerp(oldBank, roll, amount * sm(0, 0.6, t - start)));
+      up.crossVectors(forward, side);
+      frame.makeBasis(side, up, forward).setPosition(centre).toArray(spine, k);
+    }
+    if (elapsed > 5.6) active = false;
+  }
+
+  return {
+    // Seed from the previous *visible* pose. Choose a nearby re-entry point
+    // on release instead of chasing the original orbit across the country.
+    begin(t, target, lead) {
+      if (target && (!active || release !== null)) {
+        for (let i = 0; i <= count; i++) path[i].fromArray(spine, i * 16 + 12);
+        heading = Math.atan2(spine[10], spine[8]);
+        speed = 22;
+        start = t;
+        release = null;
+        active = true;
+      } else if (!target && active && release === null) {
+        release = t;
+        const nose = path[0];
+        return angleDelta(Math.atan2(nose.z / 67, (nose.x + 4) / 93) + 0.36 - lead);
+      }
+      return 0;
+    },
+    apply(t, dt, target, rollAge) {
+      if (active) steer(t, dt, target);
+      if (rollAge >= 0 && rollAge < 2.15) {
+        for (let i = 0; i <= count; i++) {
+          const angle = TAU * sm(0, 1.24, rollAge - 0.9 * i / count);
+          frame.fromArray(spine, i * 16);
+          frame.multiply(twist.makeRotationZ(angle)).toArray(spine, i * 16);
+        }
+      }
+      return active ? 1 - sm(1, 2.8, release === null ? 0 : t - release) : 0;
+    },
+  };
+}
+
+
+// Linear RGB for the map's moonlit jade and gilt palette
 DragonLook.PAL.whiteGold = {
   name: "whiteGold",
-  HS: 2.55,
+  HS: 5.45,
   seed: 20261225,
   env: 1.0,
-  body: [0.90, 0.87, 0.80],
-  deep: [0.64, 0.56, 0.44],
-  flank: [0.94, 0.90, 0.82],
-  belly: [0.96, 0.84, 0.56],
-  crest: [0.94, 0.72, 0.28],
-  skin: [0.58, 0.48, 0.38],
+  body: [1.08, 1.06, 0.92],
+  deep: [0.14, 0.43, 0.45],
+  flank: [0.65, 0.84, 0.82],
+  belly: [1.12, 0.76, 0.35],
+  crest: [1.52, 0.60, 0.09],
+  skin: [0.19, 0.095, 0.046],
   pit: [0.06, 0.03, 0.02],
-  lid: [0.88, 0.82, 0.70],
+  lid: [0.31, 0.13, 0.035],
   mouth: [0.34, 0.06, 0.08],
   gum: [0.54, 0.16, 0.18],
   tongue: [0.76, 0.20, 0.22],
   ivory: [0.98, 0.94, 0.84],
   ivoryRoot: [0.68, 0.52, 0.34],
   ivoryEmis: [0.08, 0.05, 0.02],
-  horn0: [0.58, 0.38, 0.12],
-  horn1: [1.0, 0.82, 0.42],
-  claw: [0.46, 0.32, 0.14],
-  clawTip: [0.96, 0.82, 0.48],
-  groove: [0.46, 0.38, 0.28],
-  accent: [1.0, 0.84, 0.44, 0.38],
-  rim: [1.0, 0.84, 0.42, 0.62],
-  ember: [3.2, 1.9, 0.55],
+  horn0: [0.50, 0.16, 0.026],
+  horn1: [2.35, 1.28, 0.33],
+  claw: [1.52, 0.63, 0.11],
+  clawTip: [1.86, 1.22, 0.53],
+  groove: [0.19, 0.33, 0.33],
+  accent: [1.22, 0.68, 0.20, 0.39],
+  rim: [1.24, 0.62, 0.19, 0.58],
+  ember: [0.75, 0.36, 0.09],
   flesh: [1.8, 0.9, 0.25],
-  self: [0.22, 0.18, 0.12],
-  pearl: [1.0, 0.86, 0.48, 0.42],
-  mane: [[0.72, 0.54, 0.24], [0.98, 0.88, 0.64], [1.0, 0.97, 0.90]],
-  maneEmis: 0.16,
-  maneRim: [0.40, 0.28, 0.12],
-  maneSelf: [0.28, 0.22, 0.14],
+  self: [0.17, 0.16, 0.12],
+  pearl: [0.32, 0.85, 0.98, 0.45],
+  mane: [[0.32, 0.082, 0.009], [1.42, 0.55, 0.088], [1.70, 1.26, 0.58]],
+  maneEmis: 0.26,
+  maneRim: [0.39, 0.18, 0.04],
+  maneSelf: [0.32, 0.24, 0.10],
   maneSpec: 0.048,
   maneThru: 0.22,
-  maneLen: 1.32,
-  maneHang: 0.94,
-  frill: [[0.62, 0.42, 0.16], [0.96, 0.78, 0.38], [1.0, 0.95, 0.82]],
+  maneLen: 1.19,
+  maneHang: 0.72,
+  frill: [[0.05, 0.24, 0.24], [0.20, 0.75, 0.64], [1.35, 0.89, 0.32]],
   frillEmis: 0.12,
   frillSelf: [0.16, 0.12, 0.06],
   frillThru: 0.72,
-  hornSelf: [0.18, 0.12, 0.04],
-  eye: [[0.92, 0.34, 0.04], [1.0, 0.78, 0.22]],
-  eyeRing: [1.0, 0.92, 0.62],
+  hornSelf: [0.29, 0.23, 0.10],
+  eye: [[0.004, 0.28, 0.22], [0.10, 1.28, 0.66]],
+  eyeRing: [1.0, 0.62, 0.13],
   sclera: [0.12, 0.05, 0.02],
-  whisker: [0.96, 0.74, 0.30],
-  whiskerTip: [1.0, 0.95, 0.78],
-  whiskerEmis: [0.26, 0.16, 0.06],
+  whisker: [1.50, 0.63, 0.09],
+  whiskerTip: [1.84, 1.44, 0.64],
+  whiskerEmis: [0.62, 0.29, 0.05],
   fire: [6.0, 3.8, 1.0],
   fireCharge: [2.2, 1.2, 0.25],
   wetDark: 0.68,
@@ -1183,276 +1711,249 @@ DragonLook.PAL.whiteGold = {
 };
 
 window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName) {
-  const pal = DragonLook.PAL[paletteName || "whiteGold"] || DragonLook.PAL.whiteGold;
-  const LEN = 148;
-  const RMAX = 3.72;
-  const NS = 180;
-  const NR = 24;
-  const K = RMAX / 3.6;
-  const kA = 172 / LEN;
-
+  const pal = DragonLook.PAL[paletteName] || DragonLook.PAL.whiteGold;
+  // Scale the rig in place. Orbit and camera inputs stay in map units.
+  const size = 1.25;
+  const LEN = 218, NS = 320, step = LEN / NS;
+  // Neck, shoulders, waist, hips and the tapered core of the tail fan.
+  const radius = keyed([
+    [0, 3.75], [14, 3.25], [32, 4.6], [68, 4.05], [94, 3.68],
+    [122, 4.1], [165, 2.95], [193, 1.76], [216, 0.4], [LEN, 0.04],
+  ]);
   const look = DragonLook.make(pal);
   const group = new THREE.Group();
   group.name = "crimson-loong-engine";
-
-  const RC = new Float64Array(NR + 1);
-  const RS = new Float64Array(NR + 1);
-  const RW = new Float64Array(NR + 1);
-  for (let j = 0; j <= NR; j++) {
-    const phi = (j / NR) * TAU;
-    const s = Math.sin(phi);
-    RC[j] = Math.cos(phi);
-    RS[j] = s;
-    RW[j] = s > 0 ? 0.97 + 0.10 * Math.pow(s, 6) : 0.84;
-  }
-  const rProf0 = keyedLin([
-    [0, 0.64], [5, 0.68], [15, 1.0], [38, 1.0], [100, 0.88], [138, 0.56], [160, 0.24], [169, 0.07], [172, 0.02],
-  ]);
-  const rProf = a => rProf0(a * kA);
-  const aOf = i => (LEN * i) / NS;
-
-  const nv = (NS + 1) * (NR + 1);
-  const uv = new Float32Array(nv * 2);
-  const col = new Float32Array(nv * 3);
-  const aK = new Float32Array(nv);
-  const idx = [];
-  const c = [0, 0, 0];
-  let o = 0;
-  for (let i = 0; i <= NS; i++) {
-    for (let j = 0; j <= NR; j++, o++) {
-      const phi = (j / NR) * TAU;
-      const a = aOf(i);
-      uv[o * 2] = a;
-      uv[o * 2 + 1] = j / NR;
-      aK[o] = look.bodyColor(a, phi, LEN, c);
-      col[o * 3] = c[0];
-      col[o * 3 + 1] = c[1];
-      col[o * 3 + 2] = c[2];
-      if (i < NS && j < NR) {
-        const p0 = i * (NR + 1) + j;
-        const p1 = p0 + NR + 1;
-        idx.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1);
-      }
-    }
-  }
-  const bodyGeo = new THREE.BufferGeometry();
-  for (const [n, sz] of [["position", 3], ["normal", 3], ["aT", 3]]) {
-    const at = new THREE.BufferAttribute(new Float32Array(nv * sz), sz);
-    at.setUsage(THREE.DynamicDrawUsage);
-    bodyGeo.setAttribute(n, at);
-  }
-  bodyGeo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-  bodyGeo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  bodyGeo.setAttribute("aK", new THREE.BufferAttribute(aK, 1));
-  bodyGeo.setIndex(idx);
-  const bodyMesh = new THREE.Mesh(bodyGeo, look.bodyMat);
-  bodyMesh.frustumCulled = false;
-  group.add(bodyMesh);
-
-  const headG = look.head.group;
-  group.add(headG);
-  for (const w of look.head.world) group.add(w);
+  group.scale.setScalar(size);
+  const phase = { value: 0 };
+  const { mesh, frames } = makeLoongBody(LEN, NS, radius, pal.seed, phase);
+  const spine = frames.image.data;
+  const head = look.head.group;
+  const guide = makeLoongGuidance(spine, step, NS);
+  const gaze = new THREE.Vector3();
+  let lastTime = 0, offset = 0, yaw = 0, pitch = 0;
+  head.add(makeBrowJewel(DragonLook.HS0));
+  group.add(mesh, head, ...look.head.world);
 
   const legs = [];
-  for (const [a, side] of [[23 / kA, 1], [23 / kA, -1], [86 / kA, 1], [86 / kA, -1]]) {
-    const me = new THREE.Mesh(side > 0 ? look.leg.right : look.leg.left, look.leg.mat);
-    me.frustumCulled = false;
-    me.matrixAutoUpdate = false;
-    legs.push({ a, side, me, ph: a * 0.3 + side });
-    group.add(me);
+  for (const a of [33, 122]) {
+    for (const side of [1, -1]) {
+      const limb = new THREE.Mesh(side > 0 ? look.leg.right : look.leg.left, look.leg.mat);
+      legs.push({ a, side, limb });
+      group.add(limb);
+    }
   }
 
-  const maneList = [];
-  const r = rng(pal.seed);
-  for (let a = 3.5; a < LEN - 1.5; a += 0.65) {
-    const tail = sm(LEN - 26, LEN - 3, a);
-    const n = tail > 0.3 ? 3 : 2;
-    for (let k = 0; k < n; k++) {
-      maneList.push({
-        a: a + r() * 0.45,
-        phi: Math.PI / 2 + (r() - 0.5) * (0.42 + tail * 2.5),
-        len: (lerp(4.6, 2.5, sm(3, 40, a)) + tail * 4.5) * (0.72 + r() * 0.55) * K,
-        w: (1.0 + r() * 0.75) * K,
-        lean: 0.55 + r() * 0.5 + tail * 0.6,
-        ph: r(),
+  const locks = [], random = rng(pal.seed);
+  for (let a = 7; a < LEN - 5; a += 1.25) {
+    const tail = sm(LEN - 38, LEN - 8, a);
+    for (const side of [-1, 1]) {
+      locks.push({
+        a: a + random() * 0.7,
+        phi: Math.PI / 2 + side * (0.12 + random() * (0.3 + tail * 2.5)),
+        length: (lerp(14, 5.4, sm(8, 45, a)) + tail * 12) * (0.8 + random() * 0.5),
+        width: 1.3 + random() * 1.1,
+        phase: random(),
       });
     }
   }
-  const mg = look.mane.geo;
-  const mph = new Float32Array(maneList.length);
-  maneList.forEach((m, i) => (mph[i] = m.ph));
-  mg.setAttribute("aPh", new THREE.InstancedBufferAttribute(mph, 1));
-  const maneMesh = new THREE.InstancedMesh(mg, look.mane.mat, maneList.length);
-  maneMesh.frustumCulled = false;
-  group.add(maneMesh);
+  // The elbow tufts share the crest draw call. Keep their local rest
+  // transforms so the hair follows both the shoulder and the wrist swing.
+  const tufts = [];
+  const tuft = new THREE.Object3D();
+  for (const { side, limb } of legs) {
+    for (let i = 0; i < 7; i++) {
+      const f = i / 6;
+      tuft.position.set(side * (1.75 + 0.7 * random()), -2.1 - f * 2.3, -1.45 + 0.35 * random());
+      tuft.rotation.set(-0.65 - 0.62 * f, -side * 0.20, -side * 0.52);
+      tuft.scale.set(0.72, 2.65 + 1.45 * random(), 0.72);
+      tuft.updateMatrix();
+      tufts.push({ limb, local: tuft.matrix.clone(), phase: random() });
+    }
+  }
+  const hair = look.mane.geo;
+  hair.setAttribute("aPh", new THREE.InstancedBufferAttribute(Float32Array.from([...locks, ...tufts], m => m.phase), 1));
+  const mane = new THREE.InstancedMesh(hair, look.mane.mat, locks.length + tufts.length);
+  mane.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(mane);
+  const effects = makeLoongWake(group, frames, pal.seed);
 
-  // Override shared uniforms cleanly so hair/whisker widths scale cleanly for our diorama camera
-  DragonLook.SH.pxk.value = 0.0025;
-
-  const C = new Float32Array((NS + 1) * 3);
-  const Tt = new Float32Array((NS + 1) * 3);
-  const Nn = new Float32Array((NS + 1) * 3);
-  const Bb = new Float32Array((NS + 1) * 3);
-
-  function orbitPt(s, t, out) {
-    const ang = s * 0.0155;
-    const rx = 128 + Math.sin(ang * 2.0 + t * 0.14) * 10;
-    const rz = 82 + Math.cos(ang * 3.0 - t * 0.1) * 9;
-    const x = Math.cos(ang) * rx - 8;
-    const z = Math.sin(ang) * rz;
-    const y = 36 + Math.sin(ang * 2.0 + 0.5) * 13 + Math.sin(s * 0.095 - t * 2.4) * 6.5;
-    return out.set(x, y, z);
+  // Alternate between a long glide and a short climb. Sample the same
+  // gesture progressively later down the spine, keeping its length fixed.
+  const beatAt = t => 0.76 * t - 1.38;
+  const surgeAt = beat => (0.5 + 0.5 * Math.cos(beat)) ** 4;
+  function bearing(t) {
+    const beat = beatAt(t);
+    return 0.92 + offset + 0.235 * t + 0.11 * Math.sin(beat) + 0.012 * Math.sin(2 * beat);
+  }
+  function orbit(angle, t, lag, out) {
+    const bankWave = 1.87 * t - 6.1 * lag;
+    const flick = sm(1.1, 2.0, lag);
+    const sway = 10 * Math.sin(5 * angle - 0.47 * t) + 4 * Math.sin(3 * angle + 0.17 * t)
+      + (3.2 + 5.6 * flick) * Math.sin(bankWave);
+    const climb = surgeAt(beatAt(t) - 1.65 * lag - 0.44);
+    const lift = 8 * Math.sin(5 * angle - 0.53 * t + 1.6) + 4 * Math.sin(2 * angle + 0.7)
+      + (4 + 4.8 * flick) * Math.sin(bankWave + 0.85) + 12 * climb;
+    // Ease the sweeping tail inward on the near pass to clear the lower frame.
+    const x = Math.cos(angle), z = Math.sin(angle);
+    const near = (12 - 10 * flick) * Math.max(0, z) ** 2;
+    const far = 5 * Math.min(0, z) ** 2;
+    return out.set((116 + sway) * x - 5, 37 + lift, (84 + sway) * z + near + far).divideScalar(size);
   }
 
+  const fwd = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3();
+  const centre = new THREE.Vector3(), next = new THREE.Vector3(), prev = new THREE.Vector3();
+  const basis = new THREE.Matrix4(), root = new THREE.Object3D();
   const st = {
-    head: new THREE.Vector3(),
-    fwd: new THREE.Vector3(0, 0, 1),
-    up: new THREE.Vector3(0, 1, 0),
-    mouth: new THREE.Vector3(),
-    neck: new THREE.Vector3(),
-    roar: 0.25,
-    charge: 0.2,
-    jaw: 0.22,
-    breath: 0,
-    glow: 0.28,
-    speed: 22,
-    s: 0,
-    vis: 1,
-    aim: 0,
-    lid: 0,
-    reach: 0.65,
+    fwd: new THREE.Vector3(), up: new THREE.Vector3(), wind: new THREE.Vector3(),
+    roar: 0, charge: 0.14, jaw: 0, breath: 0, glow: 0, speed: 19, s: 0, vis: 1,
   };
 
-  const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), vT = new THREE.Vector3(), vN = new THREE.Vector3(), vB = new THREE.Vector3();
-  const prevN = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(), Yv = new THREE.Vector3(), Zv = new THREE.Vector3();
-  const mm = new THREE.Matrix4(), mq = new THREE.Quaternion(), ms = new THREE.Vector3(), mp = new THREE.Vector3(), qe = new THREE.Quaternion(), eu = new THREE.Euler();
-  const tmpV = new THREE.Vector3();
-
-  function frameAt(a, pos, tan, nor, bin) {
-    const f = clamp((a / LEN) * NS, 0, NS - 0.001);
-    const i = Math.floor(f), u = f - i, k0 = i * 3, k1 = k0 + 3;
-    pos.set(lerp(C[k0], C[k1], u), lerp(C[k0 + 1], C[k1 + 1], u), lerp(C[k0 + 2], C[k1 + 2], u));
-    tan.set(lerp(Tt[k0], Tt[k1], u), lerp(Tt[k0 + 1], Tt[k1 + 1], u), lerp(Tt[k0 + 2], Tt[k1 + 2], u)).normalize();
-    nor.set(lerp(Nn[k0], Nn[k1], u), lerp(Nn[k0 + 1], Nn[k1 + 1], u), lerp(Nn[k0 + 2], Nn[k1 + 2], u)).normalize();
-    bin.set(lerp(Bb[k0], Bb[k1], u), lerp(Bb[k0 + 1], Bb[k1 + 1], u), lerp(Bb[k0 + 2], Bb[k1 + 2], u)).normalize();
+  function updateSpine(t) {
+    const lead = bearing(t);
+    let angle = lead;
+    orbit(angle, t, 0, centre);
+    orbit(angle + 0.008, t, -0.008, prev);
+    for (let i = 0; i <= NS; i++) {
+      // Correct the angular step to keep the distance between rings fixed,
+      // even at the tight ends of the ellipse.
+      const lag = lead - angle;
+      orbit(angle - 0.008, t, lag + 0.008, next);
+      const delta = 0.008 * step / next.distanceTo(centre);
+      orbit(angle - delta, t, lag + delta, next);
+      fwd.subVectors(prev, next).normalize();
+      side.set(fwd.z, 0, -fwd.x).normalize();
+      const bank = 0.37 * Math.sin(4 * angle - 0.43 * t) + 0.17 * Math.sin(1.87 * t - 6.1 * lag + 1) + 0.16;
+      side.applyAxisAngle(fwd, bank);
+      up.crossVectors(fwd, side);
+      basis.makeBasis(side, up, fwd).setPosition(centre).toArray(spine, i * 16);
+      angle -= delta;
+      prev.copy(centre);
+      centre.copy(next);
+    }
+    frames.needsUpdate = true;
   }
 
-  function update(timeSec) {
-    G.t = timeSec;
-    G.uTime.value = timeSec;
-    G.uWind.value = timeSec;
-    const headS = 220 + timeSec * 19.5;
-    st.s = headS;
-    st.jaw = 0.18 + 0.16 * (0.5 + 0.5 * Math.sin(timeSec * 0.9));
-    st.roar = 0.22 + 0.18 * (0.5 + 0.5 * Math.sin(timeSec * 0.7));
+  function readFrame(a) {
+    const s = a / step, i = Math.floor(s), k = i * 16;
+    const m = basis.elements;
+    for (let j = 0; j < 16; j++) m[j] = lerp(spine[k + j], spine[k + 16 + j], s - i);
+    basis.extractBasis(side, up, fwd);
+    centre.setFromMatrixPosition(basis);
+  }
 
-    prevN.set(0, 1, 0);
-    for (let i = 0; i <= NS; i++) {
-      const a = aOf(i);
-      const s = headS - a;
-      orbitPt(s, timeSec, p0);
-      orbitPt(s + 1.2, timeSec, p1);
-      vT.subVectors(p1, p0).normalize();
-      vN.set(0, 1, 0).addScaledVector(vT, -vT.y).normalize();
-      if (i > 0) {
-        prevN.addScaledVector(vT, -prevN.dot(vT)).normalize();
-        vN.lerp(prevN, 0.4).normalize();
-      }
-      prevN.copy(vN);
-      vB.crossVectors(vN, vT).normalize();
-      const k = i * 3;
-      C[k] = p0.x; C[k + 1] = p0.y; C[k + 2] = p0.z;
-      Tt[k] = vT.x; Tt[k + 1] = vT.y; Tt[k + 2] = vT.z;
-      Nn[k] = vN.x; Nn[k + 1] = vN.y; Nn[k + 2] = vN.z;
-      Bb[k] = vB.x; Bb[k + 1] = vB.y; Bb[k + 2] = vB.z;
+  function update(timeSec, viewer, fov, height, input = {}) {
+    const dt = clamp(timeSec - lastTime, 0, 0.05);
+    lastTime = timeSec;
+    const { target, lookAt, nodAge = Infinity, rollAge = Infinity, rest = 0 } = input;
+    const nod = sm(0, 0.24, nodAge) * (1 - sm(0.34, 0.95, nodAge));
+    const flourish = sm(0, 0.38, rollAge) * (1 - sm(1.2, 2.1, rollAge));
+    if (viewer) {
+      G.camera.position.copy(viewer).divideScalar(size);
+      G.camera.fov = fov;
+      Post.H = height;
     }
+    G.t = G.uTime.value = G.uWind.value = timeSec;
+    const beat = beatAt(timeSec), surge = surgeAt(beat);
+    phase.value = beat;
+    G.uGust.value = 0.14 + 0.40 * surge + 0.09 * Math.sin(1.75 * timeSec);
+    offset -= 0.17 * rest * dt;
+    offset += guide.begin(timeSec, target, bearing(timeSec));
+    updateSpine(timeSec);
+    const chase = guide.apply(timeSec, dt, target, rollAge);
+    readFrame(0);
 
-    const P = bodyGeo.attributes.position.array;
-    const Nr = bodyGeo.attributes.normal.array;
-    const AT = bodyGeo.attributes.aT.array;
-    let vo = 0;
-    const breath = 1 + 0.02 * Math.sin(timeSec * 1.4);
-    for (let i = 0; i <= NS; i++) {
-      const a = aOf(i), an = a * kA;
-      const rr = RMAX * rProf(a) * (an > 8 && an < 60 ? breath : 1);
-      const k = i * 3;
-      const bx = Bb[k], by = Bb[k + 1], bz = Bb[k + 2];
-      const ux = Nn[k], uy = Nn[k + 1], uz = Nn[k + 2];
-      const tx = Tt[k], ty = Tt[k + 1], tz = Tt[k + 2];
-      for (let j = 0; j <= NR; j++) {
-        const cc = RC[j], ss = RS[j], wy = RW[j];
-        const nx = cc * bx + ss * ux * wy, ny = cc * by + ss * uy * wy, nz = cc * bz + ss * uz * wy;
-        P[vo] = C[k] + nx * rr; P[vo + 1] = C[k + 1] + ny * rr; P[vo + 2] = C[k + 2] + nz * rr;
-        const mx = cc * bx + ss * ux / wy, my = cc * by + ss * uy / wy, mz = cc * bz + ss * uz / wy;
-        const il = 1 / Math.sqrt(mx * mx + my * my + mz * mz);
-        Nr[vo] = mx * il; Nr[vo + 1] = my * il; Nr[vo + 2] = mz * il;
-        AT[vo] = tx; AT[vo + 1] = ty; AT[vo + 2] = tz;
-        vo += 3;
-      }
-    }
-    bodyGeo.attributes.position.needsUpdate = true;
-    bodyGeo.attributes.normal.needsUpdate = true;
-    bodyGeo.attributes.aT.needsUpdate = true;
+    // Use a short look-ahead for the gaze and a centred difference for
+    // relative wind. Both stay continuous when the rendering rate changes.
+    const h = 0.25;
+    orbit(bearing(timeSec - h), timeSec - h, 0, prev);
+    orbit(bearing(timeSec + h), timeSec + h, 0, next);
+    const speed = size * prev.distanceTo(next) / (2 * h);
+    st.wind.subVectors(prev, next).normalize().lerp(gaze.copy(fwd).negate(), chase).normalize();
+    st.speed = lerp(11 + 15 * sm(13, 43, speed), 28, chase);
+    const flow = sm(3, 26, st.speed);
+    effects.update(timeSec, 0.6 * surge + 0.4 * flow + 1.2 * flourish + 0.6 * nod, rollAge);
+    // The mane shader works in the Z-up map frame, unlike the Y-up rig.
+    look.U.air.value.set(st.wind.x, -st.wind.z, st.wind.y, flow * 0.52);
+    const recoil = look.U.lag.value;
+    recoil.addVectors(prev, next).addScaledVector(centre, -2);
+    recoil.set(-recoil.x, recoil.z, -recoil.y).multiplyScalar((1 - chase) * size / (h * h * 70)).clampLength(0, 0.34);
 
-    st.head.set(C[0], C[1], C[2]);
-    st.fwd.set(Tt[0], Tt[1], Tt[2]);
-    st.up.set(Nn[0], Nn[1], Nn[2]);
-    vB.crossVectors(st.up, st.fwd).normalize();
-    mm.makeBasis(vB, st.up, st.fwd);
-    headG.quaternion.setFromRotationMatrix(mm);
-    headG.position.copy(st.head);
-    headG.updateMatrixWorld(true);
-    st.mouth.copy(look.head.mouthLocal).applyMatrix4(headG.matrixWorld);
+    const turn = (1 - chase) * clamp(next.sub(centre).normalize().dot(side), -0.6, 0.6);
+    const glance = Math.sin(1.33 * timeSec) * (1 - surge) * (1 - chase);
+    const focus = lookAt || target;
+    if (focus) gaze.subVectors(focus, centre).normalize();
+    const ease = 1 - Math.exp(-7 * dt);
+    yaw = lerp(yaw, focus ? clamp(gaze.dot(side) * 0.72, -0.68, 0.68) : 0, ease);
+    pitch = lerp(pitch, focus ? clamp(-gaze.dot(up) * 0.55, -0.46, 0.46) : 0, ease);
+    head.position.copy(centre);
+    head.quaternion.setFromRotationMatrix(basis);
+    head.rotateY(0.14 * (1 - chase) + 0.44 * turn + 0.21 * glance + yaw);
+    head.rotateX(pitch - nod * 0.46 - 0.12 + 0.44 * fwd.y - 0.19 * surge - 0.10 * Math.sin(1.76 * timeSec));
+    head.rotateZ(-0.26 * turn - 0.12 * glance);
+    head.updateMatrix();
+    st.fwd.set(0, 0, 1).applyQuaternion(head.quaternion);
+    st.up.set(0, 1, 0).applyQuaternion(head.quaternion);
+    st.lid = sm(0, 0.07, nodAge) * (1 - sm(0.10, 0.24, nodAge));
+    st.jaw = 0.19 + nod * 0.44 + 0.09 * Math.sin(timeSec * 1.65) + 0.32 * surgeAt(beat - 0.25);
+    st.roar = 0.65 * st.jaw;
+    st.charge = 0.10 + 0.24 * surgeAt(beat + 0.45);
+    st.glow = 0.23 + nod * 0.28 + flourish * 0.23 + 0.42 * surge + 0.06 * Math.sin(timeSec * 1.5);
     look.head.update(st, timeSec);
 
-    for (let i = 0; i < maneList.length; i++) {
-      const m = maneList[i];
-      frameAt(m.a, mp, vT, vN, vB);
-      const rr = RMAX * rProf(m.a), cc = Math.cos(m.phi), ss = Math.sin(m.phi);
-      tmpV.set(0, 0, 0).addScaledVector(vB, cc).addScaledVector(vN, ss);
-      mp.addScaledVector(tmpV, rr * 0.93);
-      Yv.copy(tmpV).addScaledVector(vT, m.lean).normalize();
-      Zv.copy(vT).addScaledVector(Yv, -vT.dot(Yv)).normalize();
-      X.crossVectors(Yv, Zv);
-      mm.makeBasis(X, Yv, Zv);
-      mq.setFromRotationMatrix(mm);
-      ms.set(m.w * (0.5 + rr * 0.22), m.len * (0.35 + 0.65 * Math.min(1, rr / 1.2)), m.w * (0.5 + rr * 0.22));
-      mm.compose(mp, mq, ms);
-      maneMesh.setMatrixAt(i, mm);
+    for (let i = 0; i < locks.length; i++) {
+      const lock = locks[i];
+      readFrame(lock.a);
+      const c = Math.cos(lock.phi), s = Math.sin(lock.phi);
+      const r = radius(lock.a);
+      root.position.copy(centre).addScaledVector(side, c * r).addScaledVector(up, s * r * 0.94);
+      // +Y sprouts from the skin, +Z combs toward the tail.
+      up.multiplyScalar(s).addScaledVector(side, c);
+      fwd.negate();
+      side.crossVectors(up, fwd);
+      root.quaternion.setFromRotationMatrix(basis.makeBasis(side, up, fwd));
+      root.scale.set(lock.width, lock.length, lock.width);
+      root.updateMatrix();
+      mane.setMatrixAt(i, root.matrix);
     }
-    maneMesh.instanceMatrix.needsUpdate = true;
 
-    for (const L of legs) {
-      frameAt(L.a, mp, vT, vN, vB);
-      const rr = RMAX * rProf(L.a), phi = L.side > 0 ? -0.62 : Math.PI + 0.62;
-      mp.addScaledVector(vB, Math.cos(phi) * rr * 0.80).addScaledVector(vN, Math.sin(phi) * rr * 0.70);
-      X.copy(vB); Yv.copy(vN); Zv.copy(vT).negate();
-      mm.makeBasis(X, Yv, Zv);
-      mq.setFromRotationMatrix(mm);
-      const pad = 0.25 * Math.sin(timeSec * 1.3 + L.ph);
-      const fore = L.a < LEN * 0.3;
-      const sw = (fore ? 0.15 : 0.75) + pad;
-      const spl = 0.32 + 0.12 * Math.sin(timeSec * 0.9 + L.ph);
-      mq.multiply(qe.setFromEuler(eu.set(sw, 0, -L.side * spl)));
-      ms.setScalar(K);
-      L.me.matrix.compose(mp, mq, ms);
-      L.me.matrixWorldNeedsUpdate = true;
+    for (const { a, side: sign, limb } of legs) {
+      readFrame(a);
+      const r = radius(a);
+      const fore = a < LEN / 2;
+      const stroke = timeSec * 1.57 - a * 0.044 + sign * 1.4;
+      const reach = surgeAt(beat - a * 0.013);
+      limb.position.copy(centre).addScaledVector(side, sign * r * 0.78).addScaledVector(up, -0.31 * r);
+      limb.quaternion.setFromRotationMatrix(basis);
+      limb.rotateZ(sign * (0.49 + 0.22 * Math.cos(stroke) - 0.16 * reach));
+      limb.rotateY(sign * 0.15 * Math.sin(stroke + 0.75));
+      limb.rotateX((fore ? -0.21 - 0.45 * reach : 0.74 + 0.34 * reach) + 0.35 * Math.sin(stroke));
+      limb.scale.setScalar(fore ? 1.55 : 1.44);
+      limb.updateMatrix();
     }
+    for (let i = 0; i < tufts.length; i++) {
+      const { limb, local } = tufts[i];
+      mane.setMatrixAt(locks.length + i, basis.multiplyMatrices(limb.matrix, local));
+    }
+    mane.instanceMatrix.needsUpdate = true;
   }
 
-  update(0);
   return {
     group,
+    head,
     update,
     dispose() {
+      effects.dispose();
+      frames.dispose();
+      const geometries = new Set(), materials = new Set();
       group.traverse(obj => {
-        if (obj.isMesh) {
-          obj.geometry?.dispose();
-          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-          else obj.material?.dispose();
-        }
+        if (!obj.isMesh && !obj.isPoints) return;
+        if (obj.isInstancedMesh) obj.dispose();
+        geometries.add(obj.geometry);
+        materials.add(obj.material);
       });
-    }
+      geometries.forEach(g => g.dispose());
+      materials.forEach(m => m.dispose());
+    },
   };
 };
 

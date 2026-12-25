@@ -143,7 +143,7 @@ type BadgePosition = {
 };
 
 export type ChinaMapSceneHandle = {
-  enterChinaMode: () => Promise<void>;
+  enterChinaMode: (approach: Promise<void>, onReveal: () => void) => Promise<void>;
   exitChinaMode: () => Promise<void>;
   loadChinaProvinceGeoJSON: () => Promise<void>;
   updateProvinceHover: (provinceName: string | null) => void;
@@ -1262,12 +1262,17 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       [handleProvinceClick],
     );
 
-    const loadChinaProvinceGeoJSON = useCallback(async () => {
+    const loadChinaProvinceGeoJSON = useCallback(async (approach?: Promise<void>) => {
       const scene = sceneRef.current;
       const container = containerRef.current;
       if (!scene || !container) return;
 
-      const response = await fetch("/assets/geo/china-provinces.geojson");
+      // Fetch during the flight, but defer synchronous terrain baking until
+      // the globe camera settles behind the seal.
+      const [response] = await Promise.all([
+        fetch("/assets/geo/china-provinces.geojson"),
+        approach,
+      ]);
       const geojson = (await response.json()) as FeatureCollection<
         Geometry,
         GeoJsonProperties
@@ -1525,12 +1530,14 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       isLoadedRef.current = true;
     }, [getVaultInfo, resolveEffectiveTotemMode, updateProvinceStyle]);
 
-    const enterChinaMode = useCallback(async () => {
+    const enterChinaMode = useCallback(async (approach: Promise<void>, onReveal: () => void) => {
       const scene = sceneRef.current;
       const wrap = containerRef.current;
       if (!scene) return;
-      if (!isLoadedRef.current) {
-        await loadChinaProvinceGeoJSON();
+      if (isLoadedRef.current) {
+        await approach;
+      } else {
+        await loadChinaProvinceGeoJSON(approach);
       }
       const mapGroup = chinaMapGroupRef.current;
       const camera = cameraRef.current;
@@ -1556,7 +1563,13 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       mapGroup.visible = true;
       setGroupOpacity(mapGroup, 0);
 
-      await new Promise((resolve) => window.setTimeout(resolve, 620));
+      // Render once while hidden, then start the tweens on a fresh frame
+      // so shader compilation time is never counted toward the crossfade.
+      startRenderRef.current();
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+      onReveal();
 
       const tasks: Promise<void>[] = [
         new Promise<void>((resolve) => {
@@ -1567,8 +1580,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           gsap.to(wrap, {
             opacity: 1,
             scale: 1,
-            duration: 1.0,
-            ease: "power3.out",
+            duration: 1.15,
+            ease: "sine.inOut",
             onComplete: () => {
               wrap.classList.remove("is-blooming");
               resolve();
@@ -1582,8 +1595,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           toScale: 1.06,
           fromZ: 0.0,
           toZ: 0.12,
-          duration: 1.1,
-          ease: "power3.out",
+          duration: 1.25,
+          ease: "sine.inOut",
         }),
       ];
 
@@ -1594,8 +1607,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
               x: DEFAULT_CAMERA_POS.x,
               y: DEFAULT_CAMERA_POS.y,
               z: DEFAULT_CAMERA_POS.z,
-              duration: 1.15,
-              ease: "power3.out",
+              duration: 1.35,
+              ease: "sine.inOut",
               onComplete: () => resolve(),
             });
           }),
@@ -1792,7 +1805,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       scene.add(stage.group);
 
       // 3D Imperial Jade & Gold Chinese Dragon + drifting ink-jade sea of clouds encircling China
-      const dragonLayer = createChinaDragonLayer();
+      let dragonTime = 0;
+      const dragonLayer = createChinaDragonLayer(camera, renderer);
       dragonLayer.setVisible(dragonVisibleRef.current);
       dragonLayerRef.current = dragonLayer;
       scene.add(dragonLayer.group);
@@ -1838,7 +1852,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           outlineChaseRef.current?.update(timeSec);
           totemLayerRef.current?.update(timeSec);
           riversAndAuraRef.current?.update(timeSec);
-          dragonLayerRef.current?.update(timeSec);
+          dragonTime += dt;
+          dragonLayerRef.current?.update(dragonTime);
           const topShaders = provinceTopShadersRef.current;
           for (let i = 0; i < topShaders.length; i += 1) {
             topShaders[i].uniforms.uTime.value = timeSec;
@@ -1854,7 +1869,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       };
 
       const startRender = () => {
-        if (rafRef.current || document.hidden || appModeRef.current === "globe") return;
+        if (!isLoadedRef.current || rafRef.current || document.hidden || appModeRef.current === "globe") return;
         rafRef.current = requestAnimationFrame(render);
       };
       startRenderRef.current = startRender;

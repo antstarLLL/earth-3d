@@ -103,6 +103,7 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
   const rigRafRef = useRef<number>(0);
   const appModeRef = useRef(appMode);
+  const flyingToChinaRef = useRef(false);
   const autoRotateRef = useRef(autoRotate);
   const lightingModeRef = useRef<GlobeLightingMode>(lightingMode);
   const cinematicMixRef = useRef(lightingMode === "cinematic" ? 1 : 0);
@@ -118,9 +119,10 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
   const syncGlobeAnimation = useCallback(() => {
     const globe = globeRef.current;
     if (!globe) return;
-    const active = appModeRef.current === "globe" && !document.hidden;
-    globe.controls().autoRotate = active && autoRotateRef.current;
-    if (active) {
+    const exploring = appModeRef.current === "globe" && !flyingToChinaRef.current;
+    globe.controls().autoRotate = exploring && autoRotateRef.current && !document.hidden;
+    // pointOfView needs the globe's render loop until its last visible frame.
+    if ((exploring || flyingToChinaRef.current) && !document.hidden) {
       globe.resumeAnimation();
     } else {
       globe.pauseAnimation();
@@ -600,37 +602,18 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
       transformOrigin: "50% 48%",
     });
 
-    flyToCountry("CN", { altitude: 1.38, durationMs: 820 });
-    window.setTimeout(() => {
-      flyToCountry("CN", { altitude: 0.62, durationMs: 1050 });
-      wrap.classList.add("is-dissolving");
-    }, 380);
-
+    flyingToChinaRef.current = true;
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      flyToCountry("CN", { altitude: 1.18, durationMs: 1250 });
+    }
     await new Promise<void>((resolve) => {
-      gsap
-        .timeline({ onComplete: () => resolve() })
-        .to(
-          wrap,
-          {
-            scale: 1.16,
-            duration: 1.25,
-            delay: 0.45,
-            ease: "power3.inOut",
-          },
-          0,
-        )
-        .to(
-          wrap,
-          {
-            opacity: 0,
-            duration: 0.95,
-            delay: 0.58,
-            ease: "power2.inOut",
-          },
-          0,
-        );
+      gsap.timeline({ onComplete: resolve })
+        .call(() => wrap.classList.add("is-dissolving"), [], 0.38)
+        .to(wrap, { opacity: 0, duration: 0.98, ease: "sine.inOut" }, 0.35);
     });
-  }, [flyToCountry]);
+    flyingToChinaRef.current = false;
+    syncGlobeAnimation();
+  }, [flyToCountry, syncGlobeAnimation]);
 
   const exitChinaMode = useCallback(async () => {
     const globe = globeRef.current;
