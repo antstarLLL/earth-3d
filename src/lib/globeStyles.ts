@@ -93,8 +93,8 @@ export function getCountryPartitionColor(
 export const GLOBE_ALTITUDE = {
   default: 0.005,
   china: 0.016,
-  hover: 0.032,
-  selected: 0.075,
+  hover: 0.018,
+  selected: 0.022,
 } as const;
 
 export const TEXTURE_PATHS = {

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-// A single screen-facing pennant, anchored at the next stop on the river.
+// A single screen-facing pennant, anchored at the next stop on the route.
 // Its light column and lettering share a texture redrawn only at a new stop.
 export function createFlightMarker(map: THREE.Scene) {
   const canvas = document.createElement("canvas");
@@ -15,7 +15,7 @@ export function createFlightMarker(map: THREE.Scene) {
   const sprite = new THREE.Sprite(material);
   sprite.center.set(0.5, 0.053);
   sprite.renderOrder = 36;
-  sprite.name = "yangtze-flight-marker";
+  sprite.name = "flight-stop-marker";
   map.add(sprite);
   let current = "";
 

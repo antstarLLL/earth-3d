@@ -2,15 +2,12 @@ import * as THREE from "three";
 import { createFlightClouds } from "./flightClouds";
 import { createWaterSpray } from "./flightWater";
 
-// Local east/north coordinates in the Yangtze corridor. +Z is up. The atlas
-// is geographic, in three adjacent 12° squares, with its first row at 36°N.
-const NORTH_SCALE = 1 / Math.cos(30 * Math.PI / 180);
-const RELIEF = 0.49;
-export const flightPoint = (lng: number, lat: number) =>
-  new THREE.Vector3(lng - 106, (lat - 30) * NORTH_SCALE, 0);
+import { projection, type FlightRoute } from "./flightRoutes";
+import { createFlightPrecipitation } from "./flightPrecipitation";
 
 const atmosphere = /* glsl */ `
-  uniform vec3 uSun;
+  uniform vec3 uSun, uHaze;
+  uniform float uVeil;
   uniform float uTime;
   float hash(vec2 p) {
     vec3 p3 = fract(p.xyx * vec3(.1031,.1030,.0973));
@@ -44,7 +41,7 @@ const atmosphere = /* glsl */ `
       vapor += vec3(.55,.3,.1)*pow(sun,9.);
       sky = mix(sky,vapor, shape*.84*smoothstep(0.,.1,h));
     }
-    return sky;
+    return mix(sky, uHaze, uVeil * (.48 + .52 * exp(-h*3.)));
   }
 `;
 
@@ -113,7 +110,7 @@ const terrainFragment = atmosphere + /* glsl */ `
                      vec3(1.,.78,.51)*sheen*(1.-shade*.73);
       ground += water*surface;
     }
-    float haze = 1.-exp(-.019*d*d);
+    float haze = 1.-exp(-(.019 + uVeil*.14)*d*d);
     haze = max(haze,smoothstep(2.25,3.8,d));
     haze = max(haze,1.-smoothstep(.0,.9,edge));
     gl_FragColor = vec4(mix(ground, mist, haze),1.);
@@ -122,12 +119,15 @@ const terrainFragment = atmosphere + /* glsl */ `
 
 // Only the renderer, lighting environment and dragon are shared with the atlas.
 // No province meshes, borders, labels, star field or orbit controls enter here.
-export async function loadFlightLandscape(environment: THREE.Texture | null) {
+export async function loadFlightLandscape(environment: THREE.Texture | null, route: FlightRoute) {
+  const { north } = projection(route);
+  const reliefScale = route.id === "wall" ? .83 : route.id === "silk" ? .62 : .49;
+  const folder = route.north ? "/assets/flight/north/" : "/assets/flight/";
   const loader = new THREE.TextureLoader();
   const textures: THREE.Texture<HTMLImageElement>[] = [];
   const files = ["height.png", "land-0.webp", "land-1.webp", "land-2.webp", "water.png"];
   const results = await Promise.allSettled(files.map(file =>
-    loader.loadAsync("/assets/flight/" + file)));
+    loader.loadAsync(folder + file)));
   for (const result of results) {
     if (result.status === "fulfilled") textures.push(result.value);
   }
@@ -159,32 +159,37 @@ export async function loadFlightLandscape(environment: THREE.Texture | null) {
   canvas.width = canvas.height = 1;
   function sample(data: Uint8Array, x: number, y: number) {
     const u = THREE.MathUtils.clamp((x / 36 + 0.5) * w - 0.5, 0, w - 1.01);
-    const v = THREE.MathUtils.clamp((0.5 - y / (12 * NORTH_SCALE)) * h - 0.5, 0, h - 1.01);
+    const v = THREE.MathUtils.clamp((0.5 - y / (12 * north)) * h - 0.5, 0, h - 1.01);
     const i = Math.floor(v) * w + Math.floor(u), j = i + w;
     const s = u % 1, t = v % 1;
     return ((1-t)*((1-s)*data[i]+s*data[i+1]) + t*((1-s)*data[j]+s*data[j+1])) / 255;
   }
-  const height = (x: number, y: number) => RELIEF * sample(heights, x, y);
+  const height = (x: number, y: number) => reliefScale * sample(heights, x, y);
 
   const scene = new THREE.Scene();
-  scene.name = "yangtze-satellite-flight";
+  scene.name = route.id + "-satellite-flight";
   scene.environment = environment;
   const camera = new THREE.PerspectiveCamera(56, 1, 0.025, 80);
   camera.up.set(0, 0, 1);
-  const sun = new THREE.Vector3(0.82, 0.56, 0.058).normalize();
+  const sun = new THREE.Vector3(...route.sun).normalize();
   const spine = Array.from({ length: 9 }, () => new THREE.Vector3());
-  const clouds = createFlightClouds(scene, camera, sun, height, NORTH_SCALE, spine);
-  const spray = createWaterSpray(scene, height, (x, y) => sample(coverage, x, y), water, NORTH_SCALE);
+  const clouds = createFlightClouds(scene, camera, sun, height, north, spine, route);
+  const spray = createWaterSpray(scene, height, (x, y) => sample(coverage, x, y), water, north);
+  const dust = route.id === "silk", rain = route.id === "jiangnan";
+  const precipitation = route.id === "yangtze" ? null : createFlightPrecipitation(route.id);
+  if (precipitation) scene.add(precipitation.mesh);
   const uniforms = {
+    uHaze: { value: new THREE.Color(dust ? 0xf4b379 : rain ? 0xaccbce : 0xbfd6ec) },
+    uVeil: { value: dust ? .39 : rain ? .74 : route.id === "wall" ? .35 : 0 },
     uWeather: { value: clouds.weather }, uWater: { value: water },
     uSun: { value: sun }, uTime: { value: 0 }, uCentre: { value: new THREE.Vector2() },
-    uScale: { value: RELIEF }, uNorth: { value: NORTH_SCALE }, uRelief: { value: relief },
+    uScale: { value: reliefScale }, uNorth: { value: north }, uRelief: { value: relief },
     uWest: { value: west }, uMiddle: { value: middle }, uEast: { value: east },
   };
   const terrain = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 864, 752), new THREE.ShaderMaterial({
     uniforms, vertexShader: terrainVertex, fragmentShader: terrainFragment,
   }));
-  terrain.name = "yangtze-elevation";
+  terrain.name = route.id + "-elevation";
   terrain.frustumCulled = false;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(26, 48, 24), new THREE.ShaderMaterial({
     uniforms, depthWrite: false, side: THREE.BackSide,
@@ -193,13 +198,13 @@ export async function loadFlightLandscape(environment: THREE.Texture | null) {
     fragmentShader: skyFragment,
   }));
   sky.renderOrder = -1;
-  const key = new THREE.DirectionalLight(0xffe1a6, 1.55);
+  const key = new THREE.DirectionalLight(dust ? 0xffbd78 : rain ? 0xc9e8f5 : 0xffe1a6, rain ? 1.1 : 1.55);
   key.position.copy(sun).setZ(0.65);
   const fill = new THREE.HemisphereLight(0xe6f6ff, 0x9d8660, 1.25);
   fill.position.set(0, 0, 1);
   scene.add(sky, terrain, fill, key);
   return {
-    scene, camera, height, clouds, spray,
+    scene, camera, height, clouds, spray, route,
     follow(frames: Float32Array, matrix: THREE.Matrix4, boost: number) {
       for (let i = 0; i < spine.length; i++) {
         const index = Math.round((frames.length / 16 - 1) * i / (spine.length - 1));
@@ -209,11 +214,13 @@ export async function loadFlightLandscape(environment: THREE.Texture | null) {
       spray.update(uniforms.uTime.value, spine, clouds.reduced);
     },
     update(time: number) {
+      precipitation?.update(time, clouds.reduced);
       sky.position.copy(camera.position);
       uniforms.uCentre.value.set(camera.position.x, camera.position.y);
       uniforms.uTime.value = time;
     },
     dispose() {
+      precipitation?.dispose();
       clouds.dispose();
       spray.dispose();
       for (const mesh of [sky, terrain]) {

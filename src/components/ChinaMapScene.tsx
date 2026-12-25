@@ -25,13 +25,16 @@ import type { MapSeason } from "@/components/SeasonPicker";
 import { cityLights, createAtmosphere, skyLight, type MapAtmosphere, type SkySettings } from "@/utils/mapAtmosphere";
 import { createWindField } from "@/utils/windField";
 import { createSeasonWeather } from "@/utils/mapSeasons";
-import { loadFlightLandscape, type FlightLandscape } from "@/utils/flightLandscape";
+import FlightPicker from "./FlightPicker";
+import type { FlightRoute } from "@/utils/flightRoutes";
+import { adaptiveResolution } from "@/utils/adaptiveResolution";
+import type { FlightLandscape } from "@/utils/flightLandscape";
 import { createDragonFlight, type DragonFlight, type FlightStatus } from "@/utils/dragonFlight";
 import TerrainExaggerationControl from "@/components/TerrainExaggerationControl";
 import TerrainSourceHint from "@/components/TerrainSourceHint";
 import ParticleTerrainControl from "@/components/ParticleTerrainControl";
 import provinceMeta from "@/data/provinceMeta.json";
-import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
+import { travelArchive as travelPhotoStore, useArchiveVersion } from "@/lib/travelArchive";
 import type { AppMode, MapDisplayMode, ProvinceMeta } from "@/types/province";
 import { animateProvinceLift } from "@/utils/animationManager";
 import { createChinaProjection } from "@/utils/geoProjection";
@@ -180,6 +183,7 @@ type ChinaMapSceneProps = {
   scenicTourActive?: boolean;
   filmOpen: boolean;
   onCloseFilm: () => void;
+  lightRoute: string[] | null;
   travelReplayActive?: boolean;
   onStopScenicTour?: () => void;
   onStopTravelReplay?: () => void;
@@ -303,7 +307,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       onFlightChange,
       scenicTourActive = false,
       filmOpen, onCloseFilm,
-      travelReplayActive = false,
+      lightRoute, travelReplayActive = false,
       onStopScenicTour,
       onStopTravelReplay,
       onActiveTotemChange,
@@ -335,6 +339,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
     const stageRef = useRef<CartographicStageHandle | null>(null);
     const flylineLayerRef = useRef<FlylineLayer | null>(null);
     const outlineChaseRef = useRef<OutlineChaseLayer | null>(null);
+    const archiveVersion = useArchiveVersion();
+    const lightRouteRef = useRef<string[] | null>(null);
     const footprintLayerRef = useRef<FootprintBeaconLayer | null>(null);
     const totemLayerRef = useRef<ProvinceParticleTotemHandle | null>(null);
     const topoDataMapRef = useRef<ChinaTopoDataMap | null>(null);
@@ -356,6 +362,18 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
     const [flightStatus, setFlightStatus] = useState<FlightStatus | null>(null);
     const flightRef = useRef<DragonFlight | null>(null);
     const flightWorldRef = useRef<FlightLandscape | null>(null);
+    const [pickingFlight, setPickingFlight] = useState(false);
+    const flightExpiry = useRef<number | undefined>(undefined);
+    const reducedFlight = useRef(false);
+    const releaseFlight = useCallback(() => {
+      clearTimeout(flightExpiry.current);
+      const world = flightWorldRef.current;
+      if (!world) return;
+      reducedFlight.current = world.clouds.reduced;
+      composerRef.current?.removePass(world.clouds.pass);
+      world.dispose();
+      flightWorldRef.current = null;
+    }, []);
     const [preparingFlight, setPreparingFlight] = useState(false);
     const canGuide = !filmOpen && appMode === "china" && dragonVisible && !flightStatus && !scenicTourActive && !travelReplayActive;
     const [dropNotice, setDropNotice] = useState<string | null>(null);
@@ -496,9 +514,10 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         const isTerrain = isTerrainActiveRef.current;
         const isParticle = isParticleActiveRef.current;
         const isPhoto = isPhotoModeRef.current;
+        const visited = province.visited && (!isPhoto || !lightRouteRef.current || lightRouteRef.current.includes(province.name));
         const theme = themeRef.current;
 
-        const photoElevate = isPhoto && province.visited ? 0.14 : 0;
+        const photoElevate = isPhoto && visited ? 0.14 : 0;
         const targetZ = isSelected
           ? 0.24 + photoElevate
           : isHover
@@ -523,6 +542,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           const targetHover = isHover ? 1.0 : 0.0;
           const targetSelected = isSelected ? 1.0 : 0.0;
 
+          topMat.uniforms.uVisited.value = Number(visited);
+          sideMat.uniforms.uVisited.value = Number(visited);
           topMat.uniforms.uHideSurface.value = hideSurface;
           topMat.uniforms.uPhotoMode.value = photoFlag;
           sideMat.uniforms.uHideSurface.value = hideSurface;
@@ -535,7 +556,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
                 ? 0.98
                 : isHover
                   ? 0.9
-                  : province.visited
+                  : visited
                     ? 0.96
                     : 0.44
               : isSelected
@@ -547,15 +568,15 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           const sideOpacity = isTerrain || isParticle
             ? 0.0
             : isPhoto
-              ? province.visited || isSelected
+              ? visited || isSelected
                 ? 0.98
                 : 0.36
               : 0.98;
 
           topMat.uniforms.uOpacity.value = topOpacity;
           sideMat.uniforms.uOpacity.value = sideOpacity;
-          topMat.depthWrite = !(isTerrain || isParticle) && (!isPhoto || province.visited || isHover || isSelected);
-          sideMat.depthWrite = !(isTerrain || isParticle) && (!isPhoto || province.visited || isSelected);
+          topMat.depthWrite = !(isTerrain || isParticle) && (!isPhoto || visited || isHover || isSelected);
+          sideMat.depthWrite = !(isTerrain || isParticle) && (!isPhoto || visited || isSelected);
 
           gsap.to(topMat.uniforms.uHover, {
             value: targetHover,
@@ -600,11 +621,11 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
             lineMaterial.color.copy(
               isSelected
                 ? PROVINCE_INTERACTION.selectedLine
-                : province.visited
+                : visited
                   ? new THREE.Color("#d9bc82")
                   : PROVINCE_INTERACTION.dimLine,
             );
-            lineMaterial.opacity = isSelected ? 0.84 : isHover ? 0.70 : province.visited ? 0.56 : 0.18;
+            lineMaterial.opacity = isSelected ? 0.84 : isHover ? 0.70 : visited ? 0.56 : 0.18;
             line.position.z = 0;
           } else {
             lineMaterial.color.copy(
@@ -612,11 +633,11 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
                 ? PROVINCE_INTERACTION.selectedLine
                 : isHover
                   ? PROVINCE_INTERACTION.hoverLine
-                  : province.visited
+                  : visited
                     ? new THREE.Color("#d9bc82")
                     : tone.line,
             );
-            lineMaterial.opacity = isSelected ? 0.82 : isHover ? 0.72 : province.visited ? 0.50 : 0.34;
+            lineMaterial.opacity = isSelected ? 0.82 : isHover ? 0.72 : visited ? 0.50 : 0.34;
             line.position.z = 0;
           }
           lineMaterial.transparent = true;
@@ -632,10 +653,10 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
               : isTerrain || isParticle
                 ? 0.02
                 : isPhoto
-                  ? province.visited
+                  ? visited
                     ? 0.22
                     : 0.01
-                  : province.visited
+                  : visited
                     ? 0.11
                     : 0.04;
           lineMaterial.color.copy(
@@ -643,7 +664,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
               ? PROVINCE_INTERACTION.selectedLine
               : isHover
                 ? PROVINCE_INTERACTION.hoverLine
-                : province.visited
+                : visited
                   ? new THREE.Color("#f2c978")
                   : tone.emissive,
           );
@@ -655,7 +676,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           const isHeroTotem =
             activeHeroProvinceRef.current === province.name && totemModeRef.current !== "off";
           const hiddenInParticle = isParticle && !isSelected && !isHover;
-          const dimmedInPhoto = isPhoto && !province.visited && !isHover && !isSelected;
+          const dimmedInPhoto = isPhoto && !visited && !isHover && !isSelected;
           mat.opacity = isHeroTotem
             ? 0.12
             : hiddenInParticle
@@ -668,11 +689,11 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
                     ? 0.98
                     : isTerrain
                       ? 0.78
-                      : province.visited
+                      : visited
                         ? 0.95
                         : 0.76;
           province.label.position.z =
-            province.depth + (isTerrain ? 0.54 : isPhoto && province.visited ? 0.34 : 0.14) + (isSelected ? 0.1 : 0);
+            province.depth + (isTerrain ? 0.54 : isPhoto && visited ? 0.34 : 0.14) + (isSelected ? 0.1 : 0);
         }
       },
       [],
@@ -980,6 +1001,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
 
       badgeAnchorsRef.current.forEach((anchor, provinceName) => {
         if (activeHeroProvinceRef.current === provinceName) return;
+        if (isPhotoModeRef.current && lightRouteRef.current && !lightRouteRef.current.includes(provinceName)) return;
         anchor.getWorldPosition(tempVec).project(camera);
         if (tempVec.z <= -1 || tempVec.z >= 1) return;
         const data = getVaultInfo(provinceName);
@@ -997,13 +1019,47 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       const signature = next
         .map(
           (item) =>
-            `${item.name}:${Math.round(item.x)}:${Math.round(item.y)}:${item.compact ? 1 : 0}:${item.dotOnly ? 1 : 0}`,
+            `${item.name}:${item.photoCount}:${Math.round(item.x)}:${Math.round(item.y)}:${item.compact ? 1 : 0}:${item.dotOnly ? 1 : 0}`,
         )
         .join("|");
       if (signature === lastBadgeSignatureRef.current) return;
       lastBadgeSignatureRef.current = signature;
       setBadgePositions(next);
     }, [getVaultInfo]);
+
+    const syncFootprints = useCallback((route: string[] | null) => {
+      const nodes: FootprintNode[] = [];
+      const provinces = provinceMapRef.current;
+      for (const province of provinces.values()) {
+        const data = getVaultInfo(province.name);
+        Object.assign(province, data);
+        if (data.visited && data.photoCount > 0 && !province.badgeAnchor) {
+          const anchor = new THREE.Object3D();
+          anchor.position.copy(province.anchorLocal).setZ(province.depth + .18);
+          chinaMapGroupRef.current.add(anchor);
+          province.badgeAnchor = anchor;
+          badgeAnchorsRef.current.set(province.name, anchor);
+        } else if (!data.visited && province.badgeAnchor) {
+          province.badgeAnchor.removeFromParent();
+          province.badgeAnchor = undefined;
+          badgeAnchorsRef.current.delete(province.name);
+        }
+      }
+      for (const name of route ?? provinces.keys()) {
+        const province = provinces.get(name);
+        if (!province?.visited) continue;
+        nodes.push({ name, position: province.anchorLocal.clone().setZ(province.depth + .14),
+          photoCount: province.photoCount, lastVisit: province.lastVisit });
+      }
+      footprintLayerRef.current?.setNodes(nodes, !!route);
+    }, [getVaultInfo]);
+
+    useEffect(() => {
+      lightRouteRef.current = lightRoute;
+      if (!isLoadedRef.current) return;
+      syncFootprints(lightRoute);
+      refreshAllProvinceStyles();
+    }, [archiveVersion, lightRoute, syncFootprints, refreshAllProvinceStyles]);
 
     const bindProvinceInfoCard = useCallback(
       (provinceName: string | null) => {
@@ -1255,7 +1311,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       setTooltip(null);
     }, [bindProvinceInfoCard, updateProvinceHover, updateProvinceSelected]);
 
-    const launchFlight = async () => {
+    const launchFlight = async (route: FlightRoute) => {
+      setPickingFlight(false);
       const scene = sceneRef.current, controls = controlsRef.current;
       const canvas = rendererRef.current?.domElement;
       if (!canGuide || !scene || !controls || !canvas || preparingFlight || flightRef.current) return;
@@ -1270,7 +1327,9 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       controls.object.position.copy(home);
       controls.target.copy(origin);
       controls.object.lookAt(origin);
-      if (!flightWorldRef.current) {
+      clearTimeout(flightExpiry.current);
+      if (flightWorldRef.current?.route !== route) {
+        releaseFlight();
         let cancelled = false;
         const cancel = () => { cancelled = true; };
         const escape = (event: KeyboardEvent) => {
@@ -1282,14 +1341,16 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         window.addEventListener("keydown", escape, true);
         setPreparingFlight(true);
         try {
-          const world = await loadFlightLandscape(scene.environment);
-          if (sceneRef.current !== scene || !canvas.isConnected) {
+          const { loadFlightLandscape } = await import("@/utils/flightLandscape");
+          if (cancelled || sceneRef.current !== scene) return;
+          const world = await loadFlightLandscape(scene.environment, route);
+          if (cancelled || sceneRef.current !== scene || !canvas.isConnected || appModeRef.current !== "china") {
             world.dispose();
             return;
           }
+          world.clouds.setReduced(reducedFlight.current);
           flightWorldRef.current = world;
           composerRef.current?.insertPass(world.clouds.pass, 1);
-          if (cancelled) return;
         } catch {
           setDropNotice("实景地图加载失败，请重试");
           window.setTimeout(() => setDropNotice(null), 3200);
@@ -1301,7 +1362,10 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         }
       }
       if (appModeRef.current !== "china" || !dragonVisibleRef.current ||
-          filmRef.current || scenicTourRef.current || travelReplayRef.current) return;
+          filmRef.current || scenicTourRef.current || travelReplayRef.current) {
+        releaseFlight();
+        return;
+      }
       interactionEnabledRef.current = false;
       dragonLayerRef.current?.pearl.setEnabled(false);
       setTooltip(null);
@@ -1313,6 +1377,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         onChange: setFlightStatus,
         onFinish() {
           interactionEnabledRef.current = true;
+          flightExpiry.current = window.setTimeout(releaseFlight, 45000);
           onFlightChange(false);
           setFlightStatus(null);
           canvas.style.cursor = "grab";
@@ -1464,8 +1529,6 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         blending: THREE.AdditiveBlending,
       });
 
-      const footprintNodes: FootprintNode[] = [];
-
       for (const feature of geojson.features as ProvinceFeature[]) {
         const provinceName =
           (feature.properties?.name as string) ||
@@ -1584,21 +1647,6 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           mapGroup.add(label);
         }
 
-        if (vaultInfo.visited && vaultInfo.photoCount > 0) {
-          const anchor = new THREE.Object3D();
-          anchor.position.set(anchorLocal.x, anchorLocal.y, depth + 0.18);
-          mapGroup.add(anchor);
-          renderable.badgeAnchor = anchor;
-          badgeAnchorsRef.current.set(provinceName, anchor);
-
-          footprintNodes.push({
-            name: provinceName,
-            position: new THREE.Vector3(anchorLocal.x, anchorLocal.y, depth + 0.14),
-            photoCount: vaultInfo.photoCount,
-            lastVisit: vaultInfo.lastVisit,
-          });
-        }
-
         provinceMapRef.current.set(provinceName, renderable);
         pickableMeshesRef.current.push(...bundle.meshes);
         updateProvinceStyle(renderable, "default");
@@ -1646,7 +1694,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         totemAnchors.push({ name: p.name, anchor: p.anchorLocal });
       });
       chaseLayer.setNationalPath(buildConvexHullPath(capitalPoints, 0.18));
-      footprintLayer.setNodes(footprintNodes);
+      syncFootprints(null);
       totemLayer.setProvinces(totemAnchors);
       totemLayer.setDisplayMode(resolveEffectiveTotemMode());
 
@@ -1661,7 +1709,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       mapGroup.visible = false;
       mapGroup.renderOrder = 20;
       isLoadedRef.current = true;
-    }, [getVaultInfo, resolveEffectiveTotemMode, updateProvinceStyle]);
+    }, [getVaultInfo, resolveEffectiveTotemMode, syncFootprints, updateProvinceStyle]);
 
     const enterChinaMode = useCallback(async (approach: Promise<void>, onReveal: () => void) => {
       const scene = sceneRef.current;
@@ -1997,9 +2045,10 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         layer.update(time, !!visiting, scenicTourRef.current || !!filmRef.current, lift);
       }
 
+      const adapt = adaptiveResolution(renderer, composer);
       const render = () => {
         rafRef.current = 0;
-        if (document.hidden || appModeRef.current === "globe") return;
+        if (document.hidden || appModeRef.current === "globe" || appModeRef.current === "province") return;
 
         const now = performance.now();
         const dt = lastFrameTimeRef.current
@@ -2010,6 +2059,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
 
         const flight = flightRef.current;
         const film = filmRef.current;
+        adapt(now, appModeRef.current === "china" && !film && !flight?.paused);
         if (flight?.paused || film?.paused) {
           rafRef.current = requestAnimationFrame(render);
           return;
@@ -2124,8 +2174,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         startRenderRef.current = () => undefined;
         flightRef.current?.dispose();
         flightRef.current = null;
-        flightWorldRef.current?.dispose();
-        flightWorldRef.current = null;
+        releaseFlight();
         controls.dispose();
         scene.traverse((object) => {
           gsap.killTweensOf(object);
@@ -2185,12 +2234,13 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         renderer.forceContextLoss();
         renderer.domElement.remove();
       };
-    }, [refreshBadgePositions, syncHeroTotem]);
+    }, [refreshBadgePositions, releaseFlight, syncHeroTotem]);
 
     useEffect(() => {
       const wrap = containerRef.current;
       if (!wrap) return;
       if (appMode === "globe") {
+        releaseFlight();
         gsap.killTweensOf(wrap);
         wrap.classList.remove("is-blooming");
         gsap.set(wrap, { opacity: 0, scale: 1 });
@@ -2202,7 +2252,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           gsap.set(wrap, { opacity: 1, scale: 1 });
         }
       }
-    }, [appMode]);
+    }, [appMode, releaseFlight]);
 
     useEffect(() => {
       if (appMode === "china") {
@@ -2274,6 +2324,9 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         camera.updateProjectionMatrix();
       };
       const ratio = renderer.getPixelRatio();
+      // Film dimensions are fixed, independent of the interactive resolution.
+      const interactiveRatio = composer.readBuffer.width / Math.max(1, renderer.getSize(new THREE.Vector2()).x);
+      composer.setPixelRatio(ratio);
       camera.zoom = 1;
       resize(playback.canvas.width / ratio, playback.canvas.height / ratio);
       const player = createFilmPlayer(playback, {
@@ -2289,6 +2342,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       return { player, dispose() {
         filmRef.current = null;
         if (rendererRef.current !== renderer) return;
+        composer.setPixelRatio(interactiveRatio);
         camera.zoom = mapZoom(container.clientWidth / Math.max(container.clientHeight, 1));
         resize(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
         controls.enabled = enabled;
@@ -2556,10 +2610,11 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           <TravelFilm connect={connectFilm} onClose={onCloseFilm}
             locate={(lng, lat) => locatePhoto(geoJsonFeaturesRef.current, lng, lat)} />
         )}
+        {pickingFlight && canGuide && <FlightPicker onPick={launchFlight} onClose={() => setPickingFlight(false)} />}
         {flightStatus && <DragonFlightHud status={flightStatus} controller={flightRef} />}
         {canGuide && (
           <div className="dragon-actions">
-            <button type="button" className="dragon-guide dragon-launch" onClick={launchFlight} disabled={preparingFlight}>
+            <button type="button" className="dragon-guide dragon-launch" onClick={() => setPickingFlight(true)} aria-haspopup="dialog" disabled={preparingFlight}>
               <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinejoin="round">
                 <path d="M2 16 12 3l10 13-10-4zM6 19l6-2.5 6 2.5M12 3v9" />
               </svg>

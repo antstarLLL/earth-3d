@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { ease, gold, ivory, jade, lacquer, turn, type Model, type XYZ } from "./landmarkModel";
+import { drift } from "./landmarkAtmosphere";
 
 export function bamboo(m: Model) {
   const ground = m.part();
@@ -59,6 +60,7 @@ export function bamboo(m: Model) {
   eyes.root.position.z=.034;
   panda.rod([-.161,-.239,.25],[.173,-.247,.491],.016,0x75bd51);
   panda.orb([.113,-.245,.458],[.023,.009,.083],0x95c957,undefined,[0,-.64,0]);
+  drift(m,[0,-.12,.06],[.51,.32,.5],0xb8db6a,27,.14,1.0);
   m.tick.push(t=>{
     const peek=ease(t,.49,1.);
     panda.root.scale.setScalar(.001+peek);
@@ -90,13 +92,13 @@ export function warriors(m: Model) {
         row.orb([x+s*.057,-.118,.316],[.024,.023,.025],tone);
       }
       // Layered skirt, lamellar cuirass, collar and a wrapped topknot.
-      row.cylinder([x,0,.215],.104,.073,.133,tone,12);
+      row.cylinder([x,0,.215],.104,.073,.133,tone,12,row.surfaces.stone);
       row.box([x,0,.323],[.151,.129,.146],armour);
       for(let j=0;j<4;j++) for(let k=-2;k<=2;k++) {
         row.box([x+k*.029,-.067,.275+j*.03],[.026,.012,.026],(j+k)%2?0x936342:0xae825b);
       }
       row.cylinder([x,0,.408],.042,.042,.059,tone,10);
-      row.orb([x,-.01,.475],[.067,.066,.085],tone);
+      row.orb([x,-.01,.475],[.067,.066,.085],tone,row.surfaces.stone);
       row.orb([x,.004,.526],[.069,.066,.051],armour);
       row.cylinder([x,0,.539],.072,.068,.022,stone,12);
       row.orb([x+.02,.017,.58],[.031,.031,.04],armour);

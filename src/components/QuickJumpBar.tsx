@@ -5,7 +5,7 @@ import type { AppMode } from "@/types/province";
 import type { SearchableCountry } from "@/components/GlobeScene";
 import AtlasIcon from "./AtlasIcon";
 import provinceMeta from "@/data/provinceMeta.json";
-import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
+import { travelArchive as travelPhotoStore, useArchiveVersion } from "@/lib/travelArchive";
 
 type QuickJumpBarProps = {
   appMode: AppMode;
@@ -24,7 +24,7 @@ const FEATURED_COUNTRIES = [
   { key: "US", label: "美国" },
 ];
 
-const ALL_PROVINCES = Object.values(provinceMeta).map((item) => {
+const allProvinces = () => Object.values(provinceMeta).map((item) => {
   const store = travelPhotoStore[item.name as keyof typeof travelPhotoStore];
   return {
     name: item.name,
@@ -93,25 +93,28 @@ export default function QuickJumpBar({
         (c) =>
           c.nameZh.toLowerCase().includes(normalizedQuery) ||
           c.nameEn.toLowerCase().includes(normalizedQuery) ||
+          c.sculpture?.includes(normalizedQuery) ||
           c.isoA2.toLowerCase().includes(normalizedQuery),
       )
       .slice(0, 8);
   }, [appMode, countries, normalizedQuery]);
 
-  const provinceResults = useMemo(() => {
+  useArchiveVersion();
+  const provinceResults = (() => {
     if (appMode !== "china") return [];
+    const provinces = allProvinces();
     if (!normalizedQuery) {
-      return [...ALL_PROVINCES]
+      return [...provinces]
         .sort((a, b) => Number(b.visited) - Number(a.visited) || b.photoCount - a.photoCount)
         .slice(0, 8);
     }
-    return ALL_PROVINCES.filter(
+    return provinces.filter(
       (p) =>
         p.name.toLowerCase().includes(normalizedQuery) ||
         p.capital.toLowerCase().includes(normalizedQuery) ||
         p.region.toLowerCase().includes(normalizedQuery),
     ).slice(0, 8);
-  }, [appMode, normalizedQuery]);
+  })();
 
   if (appMode !== "globe" && appMode !== "china") return null;
 
@@ -129,7 +132,7 @@ export default function QuickJumpBar({
           type="text"
           className="quick-jump__input"
           value={query}
-          placeholder={appMode === "globe" ? "搜索国家或地区" : "搜索省份或省会"}
+          placeholder={appMode === "globe" ? "搜索国家、地区或地标" : "搜索省份或省会"}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -195,12 +198,12 @@ export default function QuickJumpBar({
                       <em>{c.nameEn}</em>
                     </span>
                     <span className="quick-jump__item-tag">
-                      {c.isoA2 === "CN" ? "进入中国" : c.region}
+                      {c.isoA2 === "CN" ? "进入中国" : c.sculpture ?? c.region}
                     </span>
                   </button>
                 ))
               ) : (
-                <div className="quick-jump__empty">未找到匹配国家</div>
+                <div className="quick-jump__empty">未找到匹配地点</div>
               )
             ) : provinceResults.length ? (
               provinceResults.map((p) => (

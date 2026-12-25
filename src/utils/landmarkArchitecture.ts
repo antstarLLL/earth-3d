@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, type Material } from "three";
 import { ease, gold, ivory, jade, lacquer, turn, type Model, type XYZ } from "./landmarkModel";
 import { water } from "./landmarkWater";
+import { drift } from "./landmarkAtmosphere";
 
 type Part = ReturnType<Model["part"]>;
 type Palette = { tiles: number; fascia: number; post: number; wall: number; light: number };
@@ -41,13 +42,13 @@ function roof(p: Part, x: number, y: number, z: number, w: number, d: number, h:
   mesh.setAttribute("position",new Float32BufferAttribute(vertices,3));
   mesh.setIndex(faces);
   mesh.computeVertexNormals();
-  p.place(mesh,color.tiles,[0,0,0],[1,1,1]);
+  p.place(mesh,color.tiles,[0,0,0],[1,1,1],p.surfaces.glaze);
   p.rod([x-w*ridge,y,z+h],[x+w*ridge,y,z+h],.008,color.fascia);
   for (const s of [-1,1]) p.orb([x+s*w*ridge,y,z+h+.008],[.014,.009,.014],gold);
 }
 
 function deck(p: Part, x: number, y: number, z: number, w: number, d: number, stone: number) {
-  p.box([x,y,z],[2*w,2*d,.034],stone);
+  p.box([x,y,z],[2*w,2*d,.034],stone,p.surfaces.stone);
   p.box([x,y,z+.019],[2*w+.012,2*d+.012,.009],ivory);
   for (const s of [-1,1]) {
     p.rod([x-w,y+s*d,z+.053],[x+w,y+s*d,z+.053],.005,ivory);
@@ -120,7 +121,7 @@ function greatWall(m: Model) {
     const x=(i-11)*.044, y=.1+.128*Math.cos(i*.16);
     const z=.12+.39*Math.exp(-(((i-12)/7.7)**2));
     p.orb([x,y,.028],[.106,.117,z*.86],i%2?0x536d51:0x586349,undefined,[0,.26,0]);
-    p.box([x,y,z],[.052,.115,.054],0xab9d83);
+    p.box([x,y,z],[.052,.115,.054],0xab9d83,p.surfaces.stone);
     for (const s of [-1,1]) {
       p.box([x,y+s*.057,z+.029],[.051,.019,.033],0xa89979);
       if (i%2===0) p.box([x,y+s*.057,z+.051],[.029,.023,.018],ivory);
@@ -208,7 +209,7 @@ function pingyao(m: Model) {
 }
 
 function suzhou(m: Model) {
-  water(m,false);
+  water(m,"garden");
   const p=m.part(), light=m.lamp(.71,2.2,.15);
   for (const s of [-1,1]) {
     p.orb([s*.403,.012,.034],[.126,.257,.048],0x46745d,undefined,[0,0,s*.59]);
@@ -260,7 +261,7 @@ function suzhou(m: Model) {
 }
 
 function tengwang(m: Model) {
-  water(m,true);
+  water(m,"city");
   const p=m.part(), light=m.lamp(.35,2.25,.14);
   p.orb([0,.057,.027],[.505,.424,.051],0x557475);
   for(let i=0;i<12;i++) {
@@ -309,7 +310,7 @@ function grotto(m: Model) {
   for(let i=0;i<39;i++) {
     const x=.478*Math.sin(i*1.97), y=.148+.104*Math.sin(i*4.3), z=.095+.53*(.5+.5*Math.cos(i*3.1));
     const h=.16+.3*(1-Math.abs(x))*(.5+.5*Math.cos(i*5.1));
-    p.orb([x,y,z],[.046+.034*(i%3),.109,h],i%3===0?0x9a7e69:rock,undefined,[.1,.27*Math.sin(i),.09]);
+    p.orb([x,y,z],[.046+.034*(i%3),.109,h],i%3===0?0x9a7e69:rock,p.surfaces.stone,[.1,.27*Math.sin(i),.09]);
     p.box([x,y-.081,z+h*.37],[.027,.028,.116],i%2?0xa08d75:0x746058,undefined,[0,.32*Math.sin(i),0]);
   }
   const figures=m.part(), halo=m.part();
@@ -362,6 +363,7 @@ function grotto(m: Model) {
   }
   for(let i=0;i<8;i++) p.box([0,-.432+.034*i,.038+i*.008],[.266-i*.009,.039,.021],i%2?0x9d907a:0xb4a386);
   halo.root.position.set(0,-.077,.657);
+  drift(m,[0,-.255,.065],[.24,.09,.46],0xffb674,25,.18,1.26);
   m.tick.push(t => {
     const settle=ease(t,.3,1.15);
     figures.root.position.y=.067*(1-settle);
@@ -423,7 +425,7 @@ function yellowCrane(m: Model) {
 }
 
 function hongya(m: Model) {
-  water(m,true);
+  water(m,"city");
   const p=m.part(), earth=0x3d4b54, umber=0x502727, amber=0xffad49;
   const footlight=m.lamp(.31,2.49,.19);
   for(let i=0;i<22;i++) {

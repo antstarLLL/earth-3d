@@ -17,7 +17,7 @@ function roof(p: Part, z: number, r: number, upper: number, h: number, sides: nu
   const profile = [[.98,-.12],[1,0],[.78,.16],[.53,.39],[.26,.66],[0,1]];
   const points = profile.map(([f,t]) => new THREE.Vector2(upper+(r-upper)*f, h*t));
   const tiles = new THREE.LatheGeometry(points,sides).rotateX(Math.PI/2);
-  p.place(tiles,blue,[0,0,z],[1,1,1]);
+  p.place(tiles,blue,[0,0,z],[1,1,1],p.surfaces.glaze);
   p.cylinder([0,0,z-h*.12],r*.98,r*.98,h*.052,gold,sides);
   for (let i=0; i<sides; i++) {
     const a = turn*i/sides;
@@ -34,7 +34,7 @@ function temple(m: Model) {
   const p = m.part();
   for (let i=0; i<3; i++) {
     const r = .56-i*.064, z = .032+i*.048;
-    p.cylinder([0,0,z],r,r,.046,0xc7c0ae);
+    p.cylinder([0,0,z],r,r,.046,0xc7c0ae,48,p.surfaces.stone);
     p.ring(z+.023,r,gold);
     for (let k=0;k<40;k++) {
       const a = turn*k/40;
@@ -43,6 +43,9 @@ function temple(m: Model) {
     }
     p.ring(z+.057,r-.012,ivory);
     p.box([0,-r-.016,z],[.125,.096,.041],ivory);
+    for (let k=0;k<4;k++) {
+      p.box([0,-r-.04+.01*k,z-.014+.009*k],[.122,.025,.011],k%2 ? 0xcac5b8 : ivory);
+    }
   }
   const r = [.454,.352,.262], top = [.267,.182,.029];
   for (let i=0; i<3; i++) {
@@ -70,7 +73,7 @@ function temple(m: Model) {
 }
 
 function lake(m: Model) {
-  water(m,false);
+  water(m,"garden");
   const shore = m.part(), tower = m.part();
   shore.orb([.095,.084,.011],[.3,.258,.082],jade);
   shore.cylinder([.095,.084,.075],.206,.19,.064,ivory,8);
@@ -111,7 +114,7 @@ function lake(m: Model) {
 }
 
 function river(m: Model) {
-  water(m,true);
+  water(m,"pearlRiver");
   const p=m.part(), beacon=m.lamp(1.3,3.2,.31);
   const bands=Array.from({ length: 6 }, (_,i) => m.lamp(.43+i*.15,1.9,.2));
   const colors=[0x42ccff,0x37ffcc,0x74aaff,0xab69ff,0xff739e,0xffc674];
@@ -151,6 +154,34 @@ function river(m: Model) {
     const x = .025*i;
     p.orb([x,-.169+.086*Math.sin(x*6),.024],[.007,.007,.007],0xffc266,lights);
   }
+  const ferry = m.part(), wake = m.part();
+  const cabin = m.lamp(1.78,1.95,.09);
+  ferry.orb([0,0,.018],[.094,.037,.019],0x142f59);
+  ferry.box([-.008,0,.036],[.135,.061,.013],0xdddad0);
+  ferry.box([-.021,0,.059],[.097,.05,.04],0x192b57, ferry.surfaces.glass);
+  ferry.box([-.019,0,.081],[.107,.057,.009],0xe9dee2);
+  ferry.orb([.078,0,.041],[.007,.007,.007],0x8bffde,cabin);
+  for (const side of [-1,1]) {
+    ferry.rod([-.075,side*.033,.034],[.062,side*.034,.034],.003,0xf497d5,cabin);
+    for (let i=0;i<5;i++) {
+      ferry.box([-.055+i*.017,side*.026,.061],[.011,.003,.02],0xffbe84,cabin);
+    }
+    for (let i=0;i<6;i++) {
+      const x = -.075-i*.021, y = side*(.018+i*.009);
+      wake.orb([x,y,0],[.015,.005,.0014],0x4375a2,undefined,[0,0,-side*.4]);
+    }
+  }
+  m.tick.push(t => {
+    const progress = ease(t,.6,3.3);
+    const x = -.32+.61*progress+.056*Math.sin(t*.95);
+    const y = -.332+.056*Math.sin(x*6);
+    ferry.root.position.set(x,y,.021+.004*Math.sin(t*4.3));
+    ferry.root.rotation.set(.05*Math.sin(t*3),.028*Math.sin(t*3.7),Math.atan(.336*Math.cos(x*6)));
+    ferry.root.scale.setScalar(.001+.999*ease(t,.65,.7));
+    wake.root.position.set(x,y,.021);
+    wake.root.rotation.z = ferry.root.rotation.z;
+    wake.root.scale.setScalar(.001+.999*ease(t,1.08,.8));
+  });
 }
 
 const builders = {
@@ -163,9 +194,17 @@ export function createLandmark(name: LandmarkProvince) {
   const m = createModel();
   m.group.name = "landmark-" + name;
   const base=m.part();
-  base.cylinder([0,0,-.015],.55,.61,.055,0x143341,96);
-  base.ring(.012,.607,gold);
-  base.ring(-.031,.566,gold);
+  const profile = [
+    [0,-.058],[.537,-.058],[.554,-.052],[.563,-.039],[.576,-.033],
+    [.578,-.023],[.599,-.014],[.61,-.002],[.609,.009],[.601,.012],[0,.012],
+  ];
+  const plinth = new THREE.LatheGeometry(
+    profile.map(([radius,height]) => new THREE.Vector2(radius,height)),96,
+  ).rotateX(Math.PI/2);
+  base.place(plinth,0x1b3d49,[0,0,0],[1,1,1],base.surfaces.stone);
+  base.ring(.01,.604,gold,base.surfaces.metal);
+  base.ring(-.026,.579,0xa77541,base.surfaces.metal);
+  base.ring(-.046,.553,gold,base.surfaces.metal);
   const light=m.lamp(.04,1.26,.1);
   for(let i=0;i<64;i++) {
     const a=i*turn/64;

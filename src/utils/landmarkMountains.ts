@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { ease, gold, ivory, turn, type Model, type XYZ } from "./landmarkModel";
 import { water } from "./landmarkWater";
+import { drift } from "./landmarkAtmosphere";
 
 type Part = ReturnType<Model["part"]>;
 
@@ -24,8 +25,8 @@ function rise(m: Model, p: Part, start: number, duration: number) {
 }
 
 function ground(p: Part, earth: number, turf: number) {
-  p.cylinder([0,0,.024],.598,.57,.023,earth,64);
-  p.cylinder([0,0,.039],.563,.531,.027,turf,64);
+  p.cylinder([0,0,.024],.598,.57,.023,earth,64,p.surfaces.stone);
+  p.cylinder([0,0,.039],.563,.531,.027,turf,64,p.surfaces.stone);
 }
 
 // Stacked irregular sections carry continuous striations between the faces.
@@ -325,7 +326,7 @@ function zhangjiajie(m: Model) {
 }
 
 function guilin(m: Model) {
-  water(m,false);
+  water(m,"mountain");
   const p=m.part(), rock=rockMaker("limestone"), cliffs=rockMaker("limestone",true);
   const hills: [number,number,number,number][] = [
     [-.407,.065,.66,.151],[-.311,.247,.854,.182],[-.145,.314,.811,.174],
@@ -368,7 +369,7 @@ function guilin(m: Model) {
 }
 
 function falls(m: Model) {
-  water(m,false);
+  water(m,"waterfall");
   const p=m.part(), rock=rockMaker("limestone",true);
   for(let i=0;i<10;i++) {
     const x=(i-4.5)*.099, z=.61+.16*noise(i+4)+.12*cosine(x*5);
@@ -429,17 +430,10 @@ function falls(m: Model) {
   });
   p.root.add(new THREE.Mesh(curtain,foam));
   rise(m,p,.15,1.24);
-  const spray=m.part();
-  const shine=m.lamp(1.12,1.38);
-  for(let i=0;i<46;i++) {
-    const x=(noise(i)-.5)*.49,y=-.22-.179*noise(i+90);
-    spray.orb([x,y,.046+.061*noise(i+113)],[.009,.011,.022],0xd8faff,shine,
-      [.4*noise(i),.5*sine(i),0]);
-  }
+  drift(m,[0,-.26,.037],[.26,.125,.28],0xd8faff,60,.46,1.12);
   m.tick.push(t=>{
     foam.uniforms.time.value=t;
     foam.uniforms.progress.value=1.12*ease(t,.67,.92);
-    spray.root.scale.set(.93+.07*sine(t*4.4),.92+.08*cosine(t*5.1),.002+ease(t,1.14,.5)*(.99+.18*sine(t*7.3)));
   });
   mist(m,[[[-.001,-.255,.11],.79,.26,.08],[[.08,-.351,.195],.61,.19,-.12],
     [[-.162,-.23,.163],.39,.19,.18]],0xdbf9ee,1.14,.72);
@@ -524,8 +518,7 @@ function bird(m: Model, phase: number, radius: number, height: number, white: nu
 }
 
 function qinghai(m: Model) {
-  water(m,false);
-  pool(m,m.group,[0,-.005,.018],.599,.596,0x168fb3,.39);
+  water(m,"saltLake");
   const p=m.part(), rock=rockMaker("snow");
   for(let i=0;i<9;i++) {
     const x=(i-4)*.104,y=.264+.12*cosine(i*.67);

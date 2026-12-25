@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { STOPS, type DragonFlight, type FlightStatus } from "@/utils/dragonFlight";
+import type { DragonFlight, FlightStatus } from "@/utils/dragonFlight";
 
 type Props = {
   controller: RefObject<DragonFlight | null>;
@@ -7,8 +7,8 @@ type Props = {
 };
 
 export default function DragonFlightHud({ controller, status }: Props) {
-  const { auto, paused, boosting, exiting, station, altitude } = status;
-  const message = exiting ? "返回版图" : paused ? "飞行暂停" : auto ? "长江万里" : "自由飞行";
+  const { route, auto, paused, boosting, exiting, station, altitude } = status;
+  const message = exiting ? "返回版图" : paused ? "飞行暂停" : auto ? route.title : "自由飞行";
   return (
     <section className="flight" aria-label="御龙飞行">
       <div className="flight__title">
@@ -16,8 +16,8 @@ export default function DragonFlightHud({ controller, status }: Props) {
         <strong aria-live="polite">{message}</strong>
       </div>
       {auto && (
-        <ol className="flight__route" aria-label="长江万里航线">
-          {STOPS.map((stop, i) => (
+        <ol className="flight__route" aria-label={route.title + "航线"}>
+          {route.stops.map((stop, i) => (
             <li key={stop.name} className={i < station ? "passed" : ""}
               aria-current={i === station ? "step" : undefined}>
               {stop.name}

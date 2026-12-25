@@ -1,18 +1,22 @@
-// Build the local Yangtze flight atlas. Usage and attribution in docs/DEVELOPMENT.md.
+// Build the local flight atlases. Usage and attribution in docs/DEVELOPMENT.md.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import sharp from "sharp";
 
-const cache = ".tmp/flight-data", dest = "public/assets/flight";
+const northern = process.argv.includes("--north");
+const cache = ".tmp/flight-data", dest = "public/assets/flight" + (northern ? "/north" : "");
 mkdirSync(cache, { recursive: true });
 mkdirSync(dest, { recursive: true });
-const plan = JSON.parse(readFileSync("scripts/terrain/flight-tiles.json", "utf8"));
+const plan = JSON.parse(readFileSync(northern ? "scripts/terrain/north-tiles.json" : "scripts/terrain/flight-tiles.json", "utf8"));
 const [x0, x1, y0, y1] = plan.d;
 plan.d = Array.from({length: x1 - x0 + 1}, (_,i) => [x0 + i, y0, y1]);
-const coastRows = [27, 30, 33];
+const coastTiles = northern
+  ? [[117,36], [117,39], [120,36], [120,39]]
+  : [[120,27], [120,30], [120,33]];
+const coastFile = (lng, lat) => lng === 120 ? `${cache}/coast${lat}.tif` : `${cache}/coast${lng}-${lat}.tif`;
 const radians = Math.PI / 180;
 const clamp = (v, max = 1) => Math.max(0, Math.min(max, v));
-const west = 88, north = 36;
+const west = northern ? 87 : 88, north = northern ? 45 : 36;
 const pixels = 336, size = pixels * 12;
 // Fraction of open water per elevation texel, spanning all three land tiles.
 const waterPixels = pixels / 3;
@@ -32,18 +36,33 @@ if (process.argv.includes("--fetch")) {
       requests.push({ url, path, type });
     }
   }
-  for (const lat of coastRows) {
-    const path = `${cache}/coast${lat}.tif`;
-    const url = `https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N${lat}E120_Map.tif`;
+  for (const [lng, lat] of coastTiles) {
+    const path = coastFile(lng, lat);
+    const url = `https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N${lat}E${lng}_Map.tif`;
     if (!existsSync(path)) requests.push({ url, path, type: "coast" });
   }
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (requests.length) {
       const { url, path, type } = requests.pop();
       const range = type === "s" ? "bytes=0-3749999" : "bytes=0-1048575";
-      const res = await fetch(url, type === "d" ? {} : { headers: { Range: range } });
-      if (!res.ok || (type !== "d" && res.status !== 206)) throw Error(url + " " + res.status);
-      writeFileSync(path, new Uint8Array(await res.arrayBuffer()));
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const res = await fetch(url, {
+            headers: type === "d" ? {} : { Range: range },
+            signal: AbortSignal.timeout(60000),
+          });
+          if (!res.ok || (type !== "d" && res.status !== 206)) {
+            await res.body?.cancel();
+            throw Error(url + " " + res.status);
+          }
+          writeFileSync(path, new Uint8Array(await res.arrayBuffer()));
+          break;
+        } catch (error) {
+          if (attempt >= 6) throw new Error(url, { cause: error });
+          await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+        }
+      }
+      if (requests.length > 0 && requests.length % 50 === 0) console.log(requests.length, "tiles queued");
     }
   }));
 }
@@ -107,21 +126,21 @@ async function elevation() {
 
 // The Sentinel composite includes rectangular no-data blocks over the sea.
 // WorldCover class 80 and offshore no-data delimit a continuous water surface.
-function fillEstuary(base) {
-  for (const lat of coastRows) {
-    const tiles = overview(`${cache}/coast${lat}.tif`, true);
-    for (let j = 0; j < 3 * pixels; j++) for (let i = 0; i < 4 * pixels; i++) {
+function fillCoast(base) {
+  for (const [lng, lat] of coastTiles) {
+    const tiles = overview(coastFile(lng, lat), true);
+    for (let j = 0; j < 3 * pixels; j++) for (let i = 0; i < (northern ? 3 : 4) * pixels; i++) {
       const x = Math.floor(i * 375 / pixels), y = Math.floor(j * 375 / pixels);
       const code = x >= 1125 ? 0 : tiles[(y >> 10)*2 + (x >> 10)][(y%1024)*1024 + x%1024];
       // The same classification that paints the estuary also covers gaps
       // in the near-infrared imagery out to sea.
       if (i % 3 === 1 && j % 3 === 1) {
         const row = (north-lat-3)*waterPixels + Math.floor(j/3);
-        waterMask[row*size + (120-west)*waterPixels + Math.floor(i/3)] = code === 0 || code === 80 ? 255 : 0;
+        waterMask[row*size + (lng-west)*waterPixels + Math.floor(i/3)] = code === 0 || code === 80 ? 255 : 0;
       }
       if (code !== 0 && code !== 80) continue;
-      const k = (((north-lat-3)*pixels + j)*size + pixels*8 + i)*3;
-      const depth = clamp((i / pixels - 1.5) / 1.8);
+      const k = (((north-lat-3)*pixels + j)*size + pixels*(lng-west-24) + i)*3;
+      const depth = northern ? .46 : clamp((i / pixels - 1.5) / 1.8);
       base[k] = 38 - depth * 12;
       base[k+1] = 103 - depth * 28;
       base[k+2] = 126 - depth * 20;
@@ -131,7 +150,7 @@ function fillEstuary(base) {
 
 async function imagery(index) {
   const base = await sharp("public/assets/textures/earth_day_4k.jpg")
-    .extract({ left: Math.round((west + 12 * index + 180) * 4096 / 360), top: 614, width: 137, height: 137 })
+    .extract({ left: Math.round((west + 12 * index + 180) * 4096 / 360), top: Math.round((90 - north) * 4096 / 360), width: 137, height: 137 })
     .resize(size, size).raw().toBuffer();
   const valid = (x, y) => plan.s.some(([col, first, last]) => col === x && y >= first && y <= last);
   for (let i = 0; i < base.length; i += 3) {
@@ -203,7 +222,7 @@ async function imagery(index) {
       }
     }
   }
-  if (index === 2) fillEstuary(base);
+  if (index === 2) fillCoast(base);
   await sharp(base, { raw: { width: size, height: size, channels: 3 } })
     .webp({ quality: 88, effort: 4 }).toFile(dest + "/land-" + index + ".webp");
 }

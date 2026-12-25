@@ -1,16 +1,8 @@
 import * as THREE from "three";
 import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { YANGTZE_COORDS } from "./chinaMajorRivers";
-import { flightPoint, type FlightLandscape } from "./flightLandscape";
+import { projection, type FlightRoute } from "./flightRoutes";
+import type { FlightLandscape } from "./flightLandscape";
 import { createFlightMarker } from "./flightMarker";
-
-export const STOPS = [
-  { name: "青藏高原", index: 0 },
-  { name: "三峡", index: 9 },
-  { name: "武汉", index: 11 },
-  { name: "南京", index: 13 },
-  { name: "上海", index: 15 },
-];
 
 export type FlightPose = {
   world: FlightLandscape;
@@ -22,6 +14,7 @@ export type FlightPose = {
 };
 
 export type FlightStatus = {
+  route: FlightRoute;
   auto: boolean;
   entering: boolean;
   paused: boolean;
@@ -48,21 +41,25 @@ export function createDragonFlight({
 }: FlightOptions) {
   const { camera, scene, height } = world;
   const marker = createFlightMarker(scene);
-  const route = YANGTZE_COORDS.map(([lng, lat]) => flightPoint(lng, lat));
+  const { route: itinerary } = world;
+  const { point } = projection(itinerary);
+  const route = itinerary.coords.map(([lng, lat]) => new THREE.Vector3(...point(lng, lat), 0));
   const segments = route.slice(1).map((end, i) => new THREE.Line3(route[i], end));
   const eye = new THREE.Vector3(), focus = new THREE.Vector3(), aim = new THREE.Vector3();
   const forward = new THREE.Vector3(), right = new THREE.Vector3();
-  const start = route[0].clone().add(new THREE.Vector3(-0.87, -0.24, 0));
+  const bearing = itinerary.id === "yangtze" ? .27 :
+    Math.atan2(route[1].y - route[0].y, route[1].x - route[0].x);
+  const start = route[0].clone().addScaledVector(new THREE.Vector3(Math.cos(bearing), Math.sin(bearing), 0), -.9);
   start.z = height(start.x, start.y) + 0.53;
-  const pose: FlightPose = { world, position: start, heading: 0.27, scale: 0.27, bank: 0, boost: 0 };
+  const pose: FlightPose = { world, position: start, heading: bearing, scale: 0.27, bank: 0, boost: 0 };
   const state: FlightStatus = {
-    auto: true, entering: true, paused: false, boosting: false, exiting: false, station: 0, altitude: 3,
+    route: itinerary, auto: true, entering: true, paused: false, boosting: false, exiting: false, station: 0, altitude: 3,
     reduced: world.clouds.reduced,
   };
   const publish = () => onChange({ ...state });
   const keys = new Set<string>();
   let progress = 0, elapsed = 0, waypoint = 0, arrival = 0;
-  let heading = pose.heading, turn = 0, speed = 0.67, pointerTurn = 0;
+  let heading = pose.heading, turn = 0, speed = 0.67 * itinerary.speed, pointerTurn = 0;
   let lockedBoost = false, light = 0, lowView = 0;
   let cruiseAltitude = state.altitude;
   const abort = new AbortController();
@@ -167,20 +164,20 @@ export function createDragonFlight({
       const point = route[waypoint];
       const dx = point.x - p.x, dy = point.y - p.y;
       error = wrap(Math.atan2(dy, dx) - heading);
-      // Short look-ahead cuts the corners of the sampled river, keeping
+      // Short look-ahead cuts the corners of the route, keeping
       // the dragon turning smoothly as each bend passes beneath it.
       const last = waypoint === route.length - 1;
-      if (Math.hypot(dx, dy) < (last ? 0.20 : 0.45)) {
+      if (Math.hypot(dx, dy) < (last ? 0.20 : 0.45 * Math.sqrt(itinerary.speed))) {
         if (last) arrival = elapsed;
         else waypoint++;
-        if (waypoint > STOPS[state.station].index) {
+        if (waypoint > itinerary.stops[state.station].index) {
           state.station++;
           publish();
         }
       }
       desired = clamp(error * 2.3, -1, 1);
     } else if (!state.auto) {
-      // The local high-resolution coverage follows the river. Steer back
+      // The local high-resolution coverage follows the route. Steer back
       // toward its nearest segment instead of letting the pilot hit a wall.
       let nearest = Infinity;
       for (const leg of segments) {
@@ -197,7 +194,7 @@ export function createDragonFlight({
     }
     if (arrival && elapsed - arrival > 0.85) exit();
     pose.boost = damp(pose.boost, state.boosting ? 1 : 0, 5, dt);
-    const cruise = (state.auto ? 0.86 : 0.68) + pose.boost * 0.68;
+    const cruise = (state.auto ? 0.86 * itinerary.speed : 0.68) * (1 + pose.boost * .8);
     const target = Math.max(0.22, cruise / (1 + 1.6 * Math.abs(error)));
     speed = damp(speed, state.exiting ? 0.42 : arrival ? 0.13 : target, 5, dt);
     const yawRate = state.auto ? 1.26 : 1.42;
@@ -263,7 +260,7 @@ export function createDragonFlight({
       }
       pilot(dt);
       follow(dt);
-      const stop = STOPS[state.station];
+      const stop = itinerary.stops[state.station];
       const point = route[stop.index];
       const distance = Math.hypot(point.x - pose.position.x, point.y - pose.position.y);
       light = damp(light, state.auto ? 1 : 0, 5, dt);

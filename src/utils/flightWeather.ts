@@ -1,3 +1,4 @@
+import { projection, type FlightRoute } from "./flightRoutes";
 import * as THREE from "three";
 
 // A periodic volume of value noise. Bake the octaves once so that the view
@@ -66,7 +67,7 @@ export function makeVaporNoise() {
 // Cloud banks along the Yangtze, interspersed with clear stretches over
 // landmarks. Each tuple gives longitude, latitude, two horizontal radii,
 // centre above local relief, and vertical radius in flight coordinates.
-const banks = [
+const yangtze = [
   [92.5, 33.58, 1.15, 1.45, .35, .34],
   [92.9, 34.42, 1.40, 1.00, .50, .48],
   [93.2, 32.65, 1.35, .83, .30, .37],
@@ -96,11 +97,17 @@ const banks = [
 
 // RG stores cloud centre and thickness over the same area as the DEM.
 // Ground lighting reads this field too, so a gap also lets the sun through.
-export function makeWeatherMap(height: (x: number, y: number) => number, north: number) {
+export function makeWeatherMap(height: (x: number, y: number) => number, route: FlightRoute) {
+  const { north, point } = projection(route);
+  const banks = route.id === "yangtze" ? yangtze : route.coords.slice(1).map(([x,y], i) => {
+    if (route.id === "silk") return [x, y + Math.sin(i*2)*.8, 1.4, .76, .46, .14];
+    if (route.id === "wall") return [x, y + Math.cos(i)*.64, 1.06, .91, .35, .27];
+    return [x, y + .46*Math.sin(i*3.7), .74, .63, .23, .16];
+  });
   const width = 864, rows = 288;
   const data = new Uint8Array(width * rows * 2);
   for (const [lng, lat, rx, ry, elevation, thickness] of banks) {
-    const x = lng - 106, y = (lat - 30) * north;
+    const [x, y] = point(lng, lat);
     const centre = height(x, y) + elevation;
     for (let j = 0; j < rows; j++) {
       const dy = ((.5 - (j + .5) / rows) * 12 * north - y) / ry;

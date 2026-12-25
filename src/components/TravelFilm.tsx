@@ -228,7 +228,7 @@ export default function TravelFilm({ connect, locate, onClose }: Props) {
               <label>第 {selected + 1} 站
                 <select value={current.province} onChange={event => {
                   const next = makeShot(event.target.value as LandmarkProvince);
-                  replace(current.photo?.url.startsWith("blob:") ? { ...next, photo: current.photo, date: current.date } : next);
+                  replace(current.photo?.url.startsWith("blob:") && !current.photo.localId ? { ...next, photo: current.photo, date: current.date } : next);
                 }}>
                   {LANDMARK_PROVINCES.map(p => <option key={p}>{p}</option>)}
                 </select>
@@ -240,7 +240,7 @@ export default function TravelFilm({ connect, locate, onClose }: Props) {
                 replace({ ...current, photo, date: photo?.date || current.date });
               }}>
                 <option value="">地标插画</option>
-                {current.photo?.url.startsWith("blob:") && <option value={current.photo.url}>{current.photo.title}</option>}
+                {current.photo?.url.startsWith("blob:") && !current.photo.localId && <option value={current.photo.url}>{current.photo.title}</option>}
                 {photos.map(p => <option key={p.url} value={p.url}>{p.title} · {p.date}</option>)}
               </select></label>
               <label className="film-import">＋ 从本机选照片

@@ -6,7 +6,7 @@ type Part = ReturnType<Model["part"]>;
 const porcelain = 0xd6e7e3, ink = 0x163541, timber = 0x693a2e, sandstone = 0xc6a574;
 
 function tianjin(m: Model) {
-  water(m,true);
+  water(m,"city");
   const bridge = m.part(), wheel = m.part();
   const white = m.lamp(.64,1.7,.16), cyan = m.lamp(1.12,2.35,.19);
   const cabinLight = m.lamp(1.75,2.4,.11);
@@ -170,7 +170,7 @@ function wake(p: Part, x: number, length: number, width: number) {
 }
 
 function liaoning(m: Model) {
-  water(m,false);
+  water(m,"coast");
   const coast = m.part(), yacht = m.part(), wakePart = m.part();
   const lamps = m.lamp(1.29,1.77,.1);
   for (let i=0;i<=21;i++) {
@@ -222,7 +222,7 @@ function liaoning(m: Model) {
 }
 
 function shanghai(m: Model) {
-  water(m,true);
+  water(m,"city");
   const quay = m.part(), tower = m.part();
   const bright = m.lamp(.84,2.12,.19), rose = m.lamp(1.44,2.18,.19), tip = m.lamp(2.07,2.5,.36);
   const street = m.lamp(1.33,1.68,.11);
@@ -258,7 +258,7 @@ function shanghai(m: Model) {
   }
   for (let j=0;j<3;j++) {
     const z = [.344,.729,.89][j], r = [.147,.092,.042][j];
-    tower.orb([0,0,z],[r,r,r],0xb83268);
+    tower.orb([0,0,z],[r,r,r],0xb83268,tower.surfaces.glaze);
     for (let k=-3;k<=3;k++) {
       const latitude = k*Math.PI/12, rr = r*Math.cos(latitude)*1.01, zz = z+r*Math.sin(latitude);
       tower.ring(zz,rr,k%2 ? 0xc6d9e0 : 0xff85bc,k%2 ? undefined : rose);
@@ -323,7 +323,7 @@ function villa(p: Part, x: number, y: number, z: number, width: number, height: 
 }
 
 function fujian(m: Model) {
-  water(m,false);
+  water(m,"coast");
   const island = m.part(), vessel = m.part(), ripples = m.part();
   const warm = m.lamp(1.12,2.22,.14);
   const cliff = new THREE.IcosahedronGeometry(1,1);
@@ -392,7 +392,7 @@ function fujian(m: Model) {
 }
 
 function hainan(m: Model) {
-  water(m,false);
+  water(m,"beach");
   const shore = m.part(), stones = m.part();
   const beach = 0xe3c08d;
   shore.orb([-.105,.154,.025],[.465,.34,.051],0xb18e62);
@@ -417,7 +417,7 @@ function hainan(m: Model) {
   const marker = new THREE.ExtrudeGeometry(slab, {
     depth:.144, bevelThickness:.037, bevelSize:.031, bevelSegments:3,
   });
-  stones.place(marker,0xb09c7e,[.104,-.094,.37],[1,1,1],undefined,[Math.PI/2,0,0]);
+  stones.place(marker,0xb09c7e,[.104,-.094,.37],[1,1,1],stones.surfaces.stone,[Math.PI/2,0,0]);
   stones.place(rock,0xb3a187,[.286,-.096,.231],[.09,.102,.189],undefined,[.31,.37,.52]);
   for (let i=0;i<21;i++) {
     const a = i*turn/21, r = .16+.069*Math.sin(i*8.2);
@@ -482,7 +482,7 @@ function hainan(m: Model) {
 }
 
 function hongKong(m: Model) {
-  water(m,true);
+  water(m,"city");
   const city = m.part(), mainTower = m.part(), junk = m.part(), wakePart = m.part();
   const cyan = m.lamp(.82,2.03,.13), amber = m.lamp(1.25,2.05,.21), red = m.lamp(1.82,2.09,.21);
   city.orb([0,.284,.023],[.508,.269,.044],0x2e474d);
@@ -500,7 +500,7 @@ function hongKong(m: Model) {
   ];
   for (const [x,y,h,w] of blocks) {
     const base = .065;
-    city.box([x,y,base+h/2],[w,w*.86,h],0x223b58);
+    city.box([x,y,base+h/2],[w,w*.86,h],0x223b58,city.surfaces.glass);
     city.box([x,y,base+h],[w*.986,w*.86,.014],0x669eab);
     for (let i=0;i<Math.floor(h/.033);i++) {
       const z = base+.019+i*.033;
@@ -519,9 +519,9 @@ function hongKong(m: Model) {
   const a = [-.007,.206] as const;
   const side = .075;
   mainTower.root.position.set(a[0],a[1],.065);
-  mainTower.box([0,0,.307],[side*2,side*1.7,.614],0x213e59);
-  mainTower.box([-.037,.015,.658],[.077,.101,.187],0x35577b);
-  mainTower.box([-.054,.032,.781],[.043,.069,.139],0x496b8a);
+  mainTower.box([0,0,.307],[side*2,side*1.7,.614],0x213e59,mainTower.surfaces.glass);
+  mainTower.box([-.037,.015,.658],[.077,.101,.187],0x35577b,mainTower.surfaces.glass);
+  mainTower.box([-.054,.032,.781],[.043,.069,.139],0x496b8a,mainTower.surfaces.glass);
   for (const v of [-1,1]) {
     const y = v*side*.865;
     for (let i=0;i<4;i++) {

@@ -7,6 +7,7 @@ export type CountryPanelInfo = {
   region: string;
   population: string;
   area: string;
+  sculpture?: string;
   flag?: string;
 };
 

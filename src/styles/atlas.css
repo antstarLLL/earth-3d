@@ -504,3 +504,73 @@
   .globe-page .dragon-launch { padding-right: 60px; }
   .travel-sidebar { padding-inline: 22px; }
 }
+
+.flight-picker {
+  margin: auto;
+  width: min(430px, 93vw);
+  max-height: 92dvh;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 22px 88px #030c1480;
+}
+.flight-picker::backdrop { background: #030c146b; backdrop-filter: blur(5px); }
+.flight-picker section { padding: 18px clamp(14px, 4vw, 24px); }
+.flight-picker header {
+  display: flex; align-items: center; justify-content: space-between;
+  font: 600 23px var(--font-title); margin-bottom: 8px;
+}
+.flight-picker header button { padding: 9px; }
+.flight-picker button[data-route] {
+  width: 100%; border-top: 1px solid #29433821; display: grid;
+  grid-template-columns: 64px auto 1fr 18px; text-align: left; align-items: center;
+  gap: 5px 12px; padding-block: 16px; color: var(--pine);
+}
+.flight-picker button:hover { background-color: #d7e9df6b; }
+.flight-picker span { position: relative; grid-row: span 2; border-radius: 5px; overflow: hidden; height: 52px; background: #d3eee8; }
+.flight-picker span .mountain-print { height: 100%; mask-image: none; }
+.flight-picker [data-route=silk] span { filter: sepia(.88) saturate(1.7); }
+.flight-picker [data-route=jiangnan] span { filter: grayscale(.58); }
+.flight-picker [data-route=wall] span { filter: hue-rotate(35deg) brightness(1.08); }
+.flight-picker button > svg { grid-column: 4; grid-row: 1 / 3; }
+.flight-picker strong { font-size: 16px; }
+.flight-picker em, .flight-picker small, .flight-picker p { color: #546c66; font: 13px/1.6 var(--font-body); }
+.flight-picker small { grid-column: 2 / 4; }
+.flight-picker p { padding-top: 12px; border-top: 1px solid #29433821; }
+@media (max-width: 420px) {
+  .flight-picker button[data-route] { grid-template-columns: 44px auto 1fr 14px; gap: 4px 7px; }
+  .flight-picker span { height: 40px; }
+  .flight-picker small, .flight-picker em, .flight-picker p { font-size: 12px; }
+}
+.province-vault__enter-wrap { display: flex; gap: 8px; }
+.province-vault__enter-btn + .province-vault__enter-btn { color: var(--pine); background: #ddebe4; }
+.return-footprints {
+  pointer-events: auto; position: absolute; top: calc(var(--edge) + 67px); left: 50%;
+  transform: translateX(-50%); padding: 10px 15px; border-radius: 6px;
+  white-space: nowrap; font-size: 13px; color: #ebfff7; background: #193c36e6;
+}
+@media (max-width: 700px) { .return-footprints { top: calc(var(--edge) + 98px); } }
+
+.country-sculpture {
+  display: flex; align-items: center; gap: 9px;
+  margin-top: 17px; padding: 12px 13px;
+  color: var(--pine); background: #e5efe9; border-radius: 5px;
+}
+.country-sculpture svg { color: #a47534; }
+.country-sculpture strong { font: 600 16px var(--font-title); }
+.country-sculpture span { margin-left: auto; flex: none; font-size: 12px; color: #507165; }
+.country-info-card__flag--placeholder { font-size: 18px; color: var(--pine); }
+@media (min-width: 701px) and (max-width: 1190px) {
+  .country-info-card { right: var(--edge); width: min(30%,310px); padding: 15px; }
+  .country-sculpture span, .country-info-card__flag { display: none; }
+  .globe-stage:has(.country-info-card) .atlas-rail { display: none; }
+}
+@media (max-width: 700px) {
+  .country-info-card { max-height: 39dvh; }
+  .country-info-card__name-zh { font-size: 20px; }
+  .country-info-card__body { margin-top: 10px; padding-top: 10px; gap: 7px 14px; }
+  .country-sculpture { margin-top: 10px; padding: 8px 11px; }
+  .country-info-card .country-info-card__value--wide { grid-column: auto; }
+}

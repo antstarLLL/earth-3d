@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { type Model, type XYZ, ease, turn, ivory, gold, lacquer } from "./landmarkModel";
+import { drift } from "./landmarkAtmosphere";
 
 // Felt tents with crossed roof ropes, a blue brocade belt and painted doors.
 function grassland(m: Model) {
@@ -10,8 +11,8 @@ function grassland(m: Model) {
     const p = m.part();
     p.root.position.set(x,y,.045);
     p.root.scale.setScalar(s);
-    p.cylinder([0,0,.159],.29,.278,.318,0xfff1d6);
-    p.cylinder([0,0,.404],.302,.076,.185,ivory);
+    p.cylinder([0,0,.159],.29,.278,.318,0xfff1d6,48,p.surfaces.cloth);
+    p.cylinder([0,0,.404],.302,.076,.185,ivory,48,p.surfaces.cloth);
     p.cylinder([0,0,.497],.083,.079,.045,0x264a73);
     p.ring(.519,.082,gold);
     for (const z of [.044,.26,.303]) {
@@ -53,6 +54,7 @@ function grassland(m: Model) {
     fire.orb([.04*x,.04*y,.046],[.022,.021,.075],i%2 ? 0xf04e06 : gold,glow,[.32*y,-.32*x,0]);
   }
   fire.orb([0,0,.09],[.029,.029,.094],0xffd168,glow);
+  drift(m,[.126,-.30,.125],[.065,.054,.21],0xff9f3c,34,.58,.72);
   m.tick.push(t=>{
     flags.root.rotation.z=.29*Math.sin(3*t);
     flags.root.scale.x=.8+.18*Math.cos(4*t);
@@ -77,12 +79,12 @@ function peacock(m: Model) {
       const f=m.part();
       f.root.position.set(0,.17-layer*.093,.154);
       f.rod([0,0,0],[0,0,len],.008,0xd3bd63);
-      f.orb([0,0,len*.66],[.071,.018,len*.37],i%2 ? 0x0d7254 : 0x12a48e);
+      f.orb([0,0,len*.66],[.071,.018,len*.37],i%2 ? 0x0d7254 : 0x12a48e,f.surfaces.glaze);
       const eye=len*.89;
       for (let j=0;j<4;j++) {
         const r=[.078,.061,.047,.031][j];
         f.orb([0,-.013-j*.007,eye-.005*j],[r,.009,r*1.26],
-          [0x6ecc60,0xf3b333,0x0398ab,0x142057][j],j===1 ? jewelled : undefined);
+          [0x6ecc60,0xf3b333,0x0398ab,0x142057][j],j===1 ? jewelled : f.surfaces.glaze);
       }
       for(let j=0;j<7;j++) for(const side of [-1,1]){
         const z=len*(.28+j*.066);
@@ -94,7 +96,7 @@ function peacock(m: Model) {
       });
     }
   }
-  p.orb([0,-.084,.21],[.14,.21,.18],blue);
+  p.orb([0,-.084,.21],[.14,.21,.18],blue,p.surfaces.glaze);
   for(const side of [-1,1]) {
     p.orb([side*.121,-.085,.237],[.069,.17,.112],turquoise,undefined,[-.32,0,0]);
     p.rod([side*.056,-.145,.05],[side*.064,-.14,.21],.012,gold);
@@ -120,15 +122,15 @@ function peacock(m: Model) {
 }
 
 function crystal(m: Model) {
-  const ice=m.part(), flake=m.part(), snow=m.part();
+  const ice=m.part(), flake=m.part();
   const white=m.lamp(.18,1.6,.15), cyan=m.lamp(.6,1.42,.19), violet=m.lamp(1.28,1.67,.21);
   ice.cylinder([0,0,.033],.594,.575,.04,0x6595c7,48);
   ice.ring(.055,.54,0x69e9ff,cyan);
   for (let i=-3;i<=3;i++) {
     const x=i*.146, y=.09-.031*Math.abs(i), h=.34-.062*Math.abs(i)+.105*(i%2===0?0:1);
-    ice.cylinder([x,y,.06+h/2],.09,.086,h,0x41739b,8);
-    ice.cylinder([x,y,.065+h],.108,.11,.041,0xa2ddff,8);
-    ice.cylinder([x,y,.14+h],.101,.005,.16,0x72c8e6,8);
+    ice.cylinder([x,y,.06+h/2],.09,.086,h,0x41739b,8,ice.surfaces.glass);
+    ice.cylinder([x,y,.065+h],.108,.11,.041,0xa2ddff,8,ice.surfaces.glass);
+    ice.cylinder([x,y,.14+h],.101,.005,.16,0x72c8e6,8,ice.surfaces.glass);
     for (let j=0;j<8;j++) {
       const a=j*turn/8, c=Math.cos(a), s=Math.sin(a);
       ice.rod([x+.087*c,y+.087*s,.055],[x+.087*c,y+.087*s,h+.05],.007,0x42dbff,cyan);
@@ -148,16 +150,11 @@ function crystal(m: Model) {
     }
     flake.orb(point(.346),[.018,.019,.018],ivory,white);
   }
-  for(let i=0;i<96;i++) {
-    const a=i*2.4,r=.38+.23*Math.sin(i*34)**2;
-    snow.orb([r*Math.sin(a),r*Math.cos(a),.098+.97*((i*37)%97)/97],[.006,.007,.008],0xbdedff,white);
-  }
+  drift(m,[0,0,.045],[.59,.56,1.08],0xbdedff,90,-.24,.28);
   m.tick.push(t=>{
     flake.root.scale.setScalar(.001+ease(t,.53,1.44));
     flake.root.rotation.y=.39*t;
     flake.root.position.z=.8+.033*Math.sin(t*2.3);
-    snow.root.rotation.z=t*.31;
-    snow.root.position.z=.05*Math.sin(1.7*t);
   });
 }
 
@@ -184,6 +181,7 @@ function silkRoad(m: Model) {
   const disk=new THREE.ExtrudeGeometry(crescent,{depth:.019,bevelThickness:.005,bevelSize:.003,bevelSegments:3,curveSegments:44});
   moon.place(disk,0xffcb68,[0,0,0],[1,1,1],light,[Math.PI/2,-.44,0]);
   m.tick.push(t=>moon.root.position.set(.092,.168,.34+.535*ease(t,.22,1.84)+.017*Math.cos(t*1.4)));
+  drift(m,[.02,-.25,.057],[.40,.16,.16],0xffdba4,28,.13,1.2);
   for(let k=0;k<2;k++){
     const g=new THREE.PlaneGeometry(1,1,80,4);
     const mat=new THREE.ShaderMaterial({

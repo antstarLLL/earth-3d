@@ -25,11 +25,12 @@ import type {
 } from "geojson";
 import CityPhotoBadge from "@/components/CityPhotoBadge";
 import CityTooltip from "@/components/CityTooltip";
+import { adaptiveResolution } from "@/utils/adaptiveResolution";
 import type { VaultPhoto } from "@/components/PhotoPreviewModal";
 import TerrainExaggerationControl from "@/components/TerrainExaggerationControl";
 import TerrainSourceHint from "@/components/TerrainSourceHint";
 import ParticleTerrainControl from "@/components/ParticleTerrainControl";
-import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
+import { travelArchive as travelPhotoStore, useArchiveVersion } from "@/lib/travelArchive";
 import { animateProvinceLift } from "@/utils/animationManager";
 import { createChinaProjection, lngLatToXY } from "@/utils/geoProjection";
 import { createChinaMapMaterials } from "@/utils/materialFactory";
@@ -784,7 +785,7 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
       });
 
       const sig = next
-        .map((b) => `${b.name}:${Math.round(b.x)}:${Math.round(b.y)}:${b.compact ? 1 : 0}`)
+        .map((b) => `${b.name}:${b.photoCount}:${Math.round(b.x)}:${Math.round(b.y)}:${b.compact ? 1 : 0}`)
         .join("|");
       if (sig === lastBadgeSigRef.current) return;
       lastBadgeSigRef.current = sig;
@@ -867,6 +868,41 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
       },
       [getCityPhotoData, onSelectCity],
     );
+
+    const archiveVersion = useArchiveVersion();
+    const syncCityFootprints = useCallback((provinceName: string) => {
+      const nodes: FootprintNode[] = [];
+      for (const city of cityMapRef.current.values()) {
+        const { visited, photoCount, lastVisit } = getCityPhotoData(provinceName, city.name);
+        Object.assign(city, { visited, photoCount, lastVisit });
+        if (visited && photoCount) {
+          if (!city.badgeAnchor) {
+            const anchor = new THREE.Object3D();
+            anchor.position.copy(city.anchorLocal).setZ(city.depth + .2);
+            city.group.add(anchor);
+            city.badgeAnchor = anchor;
+            badgeAnchorsRef.current.set(city.name, anchor);
+          }
+          nodes.push({ name: city.name, position: city.anchorLocal.clone().setZ(city.depth + .08), photoCount, lastVisit });
+        } else if (city.badgeAnchor) {
+          city.badgeAnchor.removeFromParent();
+          city.badgeAnchor = undefined;
+          badgeAnchorsRef.current.delete(city.name);
+        }
+      }
+      footprintLayerRef.current?.setNodes(nodes);
+    }, [getCityPhotoData]);
+
+    const previousVersion = useRef(archiveVersion);
+    useEffect(() => {
+      if (previousVersion.current === archiveVersion) return;
+      previousVersion.current = archiveVersion;
+      const province = currentProvinceNameRef.current;
+      if (!province || !cityMapRef.current.size) return;
+      syncCityFootprints(province);
+      refreshAllCityStyles();
+      if (selectedCityRef.current) showCityPhotoVault(selectedCityRef.current);
+    }, [archiveVersion, syncCityFootprints, refreshAllCityStyles, showCityPhotoVault]);
 
     const handleCityHover = useCallback(
       (cityName: string | null) => {
@@ -1078,8 +1114,6 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
         const scale = THREE.MathUtils.clamp(4.45 / maxSize, 0.75, 7.6);
         mapFitScaleRef.current = scale;
 
-        const footprintNodes: FootprintNode[] = [];
-
         for (const entry of createdEntries) {
           const { cityName, cityAdcode, bundle, photoData, depth, anchorLocal } = entry;
           const renderable: CityRenderable = {
@@ -1126,28 +1160,13 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
             bundle.group.add(label);
           }
 
-          if (photoData.visited && photoData.photoCount > 0) {
-            const anchor = new THREE.Object3D();
-            anchor.position.set(anchorLocal.x, anchorLocal.y, depth + 0.2);
-            renderable.badgeAnchor = anchor;
-            bundle.group.add(anchor);
-            badgeAnchorsRef.current.set(cityName, anchor);
-
-            footprintNodes.push({
-              name: cityName,
-              position: new THREE.Vector3(anchorLocal.x, anchorLocal.y, depth + 0.08),
-              photoCount: photoData.photoCount,
-              lastVisit: photoData.lastVisit,
-            });
-          }
-
           cityMapRef.current.set(cityName, renderable);
           updateCityStyle(renderable, "default");
         }
 
         const footprintLayer = createFootprintBeaconLayer();
-        footprintLayer.setNodes(footprintNodes);
         footprintLayerRef.current = footprintLayer;
+        syncCityFootprints(currentProvinceNameRef.current ?? "");
         mapGroup.add(footprintLayer.group);
 
         // Fit the land itself. Labels and decorative beacons should not move the camera.
@@ -1162,7 +1181,7 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
         lineMaterial.dispose();
         glowLineMaterial.dispose();
       },
-      [getCityPhotoData, updateCityStyle],
+      [getCityPhotoData, syncCityFootprints, updateCityStyle],
     );
 
     const enterProvinceMode = useCallback(
@@ -1370,6 +1389,7 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
       const cityMap = cityMapRef.current;
       const badgeAnchors = badgeAnchorsRef.current;
 
+      const adapt = adaptiveResolution(renderer, composer);
       const render = () => {
         rafRef.current = 0;
         if (
@@ -1379,6 +1399,7 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
           return;
         }
         const now = performance.now();
+        adapt(now, appModeRef.current === "province");
         const timeSec = now * 0.001;
         controls.update();
         stage.update(timeSec);

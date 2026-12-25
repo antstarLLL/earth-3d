@@ -1,5 +1,6 @@
 "use client";
 
+import AtlasIcon from "./AtlasIcon";
 import type { CountryPanelInfo } from "@/types/country";
 
 type CountryInfoCardProps = {
@@ -15,6 +16,7 @@ export default function CountryInfoCard({
 }: CountryInfoCardProps) {
   if (!visible || !country) return null;
 
+  const code = country.isoA2 === "--" ? "" : country.isoA2;
   return (
     <div className="country-info-card">
       <div className="country-info-card__head">
@@ -29,13 +31,13 @@ export default function CountryInfoCard({
           />
         ) : (
           <div className="country-info-card__flag country-info-card__flag--placeholder">
-            {country.isoA2 || "--"}
+            {code || <AtlasIcon name="rose" />}
           </div>
         )}
         <div className="country-info-card__titles">
           <div className="country-info-card__name-zh">{country.nameZh}</div>
           <div className="country-info-card__name-en">
-            {country.nameEn} · {country.isoA2 || "--"}
+            {country.nameEn}{code && ` · ${code}`}
           </div>
         </div>
         {onClose && (
@@ -49,7 +51,10 @@ export default function CountryInfoCard({
           </button>
         )}
       </div>
-      <div className="country-info-card__body">
+      {country.sculpture && <div className="country-sculpture">
+        <AtlasIcon name="rose" /><strong>{country.sculpture}</strong><span>粒子地标</span>
+      </div>}
+      {country.region !== "暂无数据" && <div className="country-info-card__body">
         <div>
           <div className="country-info-card__label">首都</div>
           <div className="country-info-card__value">{country.capital}</div>
@@ -66,7 +71,7 @@ export default function CountryInfoCard({
           <div className="country-info-card__label">国土面积</div>
           <div className="country-info-card__value is-mono">{country.area}</div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

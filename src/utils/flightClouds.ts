@@ -1,3 +1,4 @@
+import type { FlightRoute } from "./flightRoutes";
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { makeVaporNoise, makeWeatherMap } from "./flightWeather";
@@ -236,10 +237,10 @@ const plumeFragment = /* glsl */ `
 
 export function createFlightClouds(
   scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: THREE.Vector3,
-  height: (x: number, y: number) => number, north: number, body: THREE.Vector3[],
+  height: (x: number, y: number) => number, north: number, body: THREE.Vector3[], route: FlightRoute,
 ) {
   const noise = makeVaporNoise();
-  const weather = makeWeatherMap(height, north);
+  const weather = makeWeatherMap(height, route);
   const spine = body.concat(Array.from({ length: 4 }, () => new THREE.Vector3()));
   const target = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType, depthBuffer: false,

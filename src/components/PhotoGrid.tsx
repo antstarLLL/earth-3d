@@ -32,11 +32,12 @@ export default function PhotoGrid({ photos }: PhotoGridProps) {
             type="button"
             className="vault-photo-grid__item"
             onClick={(event) => openPreview(idx, event.currentTarget)}
-            style={{ animationDelay: `${idx * 65}ms` }}
+            style={{ animationDelay: `${Math.min(idx, 8) * 65}ms` }}
           >
             <div className="vault-photo-grid__thumb">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
+                loading="lazy" decoding="async"
                 src={photo.url}
                 alt={photo.title}
                 onError={(event) => {

@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { useLocalPhotoSource } from "@/lib/travelArchive";
 import { getScenicArtworkUrl } from "@/utils/photoArtwork";
 
 export type VaultPhoto = {
   url: string;
+  localId?: string;
   title: string;
   date: string;
   location: string;
@@ -64,8 +66,9 @@ export default function PhotoPreviewModal({
     } as CSSProperties;
   }, [originRect]);
 
-  if (!visible || !photos.length) return null;
   const photo = photos[currentIndex] ?? photos[0];
+  const source = useLocalPhotoSource(visible ? photo : undefined);
+  if (!visible || !photo) return null;
   const showFlight = !!originRect && !!transitionSeed;
   const fallbackSrc = getScenicArtworkUrl(photo.title, photo.location, photo.date);
 
@@ -89,7 +92,7 @@ export default function PhotoPreviewModal({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           key={photo.url}
-          src={photo.url}
+          src={source ?? photo.url}
           alt={photo.title}
           className="photo-modal__image"
           onError={(event) => {

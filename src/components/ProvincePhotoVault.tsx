@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from "react";
 import PhotoGrid from "@/components/PhotoGrid";
-import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
+import { travelArchive as travelPhotoStore, useArchiveVersion } from "@/lib/travelArchive";
 import { resolveProvinceAdcodeValue } from "@/lib/provinceAdcodes";
 
 type ProvincePhotoVaultProps = {
   provinceName: string | null;
   visible: boolean;
   onClose: () => void;
+  onPhotos: () => void;
   onEnterProvinceMap?: (payload: { provinceName: string; adcode: string }) => void;
 };
 
@@ -43,16 +44,14 @@ export default function ProvincePhotoVault({
   provinceName,
   visible,
   onClose,
+  onPhotos,
   onEnterProvinceMap,
 }: ProvincePhotoVaultProps) {
   const [activeCity, setActiveCity] = useState<string>("全部");
   const [timelineFilter, setTimelineFilter] = useState<string>("全部时间");
   const [sortBy, setSortBy] = useState<"latest" | "earliest">("latest");
-  const provinceData = useMemo(() => {
-    if (!provinceName) return null;
-    return travelPhotoStore[provinceName as keyof typeof travelPhotoStore] ?? null;
-  }, [provinceName]);
-
+  useArchiveVersion();
+  const provinceData = provinceName ? travelPhotoStore[provinceName] : null;
   const cities = useMemo(() => {
     const raw = provinceData?.cities;
     if (!raw) return [] as StoreCity[];
@@ -137,12 +136,13 @@ export default function ProvincePhotoVault({
           >
             查看城市地图
           </button>
+          <button className="province-vault__enter-btn" onClick={onPhotos}>管理本机照片</button>
         </div>
       ) : null}
 
       <section className="province-vault__stats">
         <div><span>照片</span><strong>{provinceData?.photoCount ?? 0}</strong></div>
-        <div><span>城市</span><strong>{provinceData?.cityCount ?? 0}</strong></div>
+        <div><span>城市</span><strong>{cities.filter(city => city.visited).length}</strong></div>
         <div><span>最近到访</span><strong>{provinceData?.lastVisit ?? "--"}</strong></div>
       </section>
 

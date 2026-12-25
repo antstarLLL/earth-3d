@@ -33,11 +33,12 @@ import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
 
 import AtlasIcon from "@/components/AtlasIcon";
 import { Fireflies, MountainPrint, SearchContours, SummitMark } from "@/components/AtlasOrnaments";
-import TravelSidebar, { exportPoster, photoCount, visitCount } from "@/components/TravelSidebar";
+import TravelSidebar, { exportPoster, useTravelSummary } from "@/components/TravelSidebar";
 
 const panelTitles = { menu: "旅行与探索", layers: "图层", settings: "场景设置", sky: "昼夜与气象" };
 type Panel = keyof typeof panelTitles;
 
+const LocalPhotos = dynamic(() => import("@/components/LocalPhotos"), { ssr: false });
 const GlobeScene = dynamic(() => import("@/components/GlobeScene"), { ssr: false });
 const ChinaMapScene = dynamic(() => import("@/components/ChinaMapScene"), { ssr: false });
 const ProvinceCityMapScene = dynamic(
@@ -66,6 +67,9 @@ export default function Home() {
   const [autoRotate, setAutoRotate] = useState(true);
   const [bloomEnabled, setBloomEnabled] = useState(true);
   const [totemMode, setTotemMode] = useState<TotemDisplayMode>("focus");
+  const { visitCount, photoCount } = useTravelSummary();
+  const [managingPhotos, setManagingPhotos] = useState(false);
+  const [lightRoute, setLightRoute] = useState<string[] | null>(null);
   const [journal, setJournal] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [dragonVisible, setDragonVisible] = useState(true);
@@ -100,6 +104,7 @@ export default function Home() {
   const [revealingChina, setRevealingChina] = useState(false);
 
   const handleMapDisplayModeChange = useCallback((mode: MapDisplayMode) => {
+    setLightRoute(null);
     setMapDisplayMode(mode);
     chinaMapRef.current?.setMapDisplayMode(mode);
     provinceMapRef.current?.setMapDisplayMode(mode);
@@ -113,6 +118,7 @@ export default function Home() {
     if (appMode !== "globe") return;
     setSelectedCountry(null);
     setSelectedCountryInfo(null);
+    setHoveredCountry(null);
     setTransition(CHINA_ENTRY);
     setPanel(null);
     setJournal(false);
@@ -147,6 +153,7 @@ export default function Home() {
     setSelectedCityName(null);
     setCurrentProvinceName(null);
     setCityPhotoVaultVisible(false);
+    setLightRoute(null);
     setMapDisplayMode("standard");
     setAppMode("globe");
   }, [appMode]);
@@ -236,11 +243,17 @@ export default function Home() {
     return () => document.removeEventListener("pointerdown", dismiss, true);
   }, [panel]);
 
+  const resetGlobe = useCallback(() => {
+    setSelectedCountry(null);
+    setSelectedCountryInfo(null);
+    globeRef.current?.resetOrbit();
+  }, []);
+
   // Global keyboard shortcuts: 1-4 display modes, R reset camera, Escape step back
   useEffect(() => {
-    if (flying || filmOpen) return;
+    if (flying || filmOpen || managingPhotos) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (document.querySelector(".photo-modal")) return;
+      if (document.querySelector(".photo-modal, dialog[open]")) return;
       if (event.key === "Escape") {
         if (panel) { setPanel(null); return; }
         if (journal) { setJournal(false); return; }
@@ -283,7 +296,7 @@ export default function Home() {
         }
       } else if (appMode === "globe") {
         if (event.key === "r" || event.key === "R") {
-          globeRef.current?.resetOrbit();
+          resetGlobe();
         } else if (event.key === "Escape" && selectedCountryInfo) {
           setSelectedCountry(null);
           setSelectedCountryInfo(null);
@@ -298,6 +311,7 @@ export default function Home() {
     cityPhotoVaultVisible,
     exitProvinceCityMap,
     flying,
+    managingPhotos,
     filmOpen,
     panel,
     journal,
@@ -305,6 +319,7 @@ export default function Home() {
     handleMapDisplayModeChange,
     scenicTourActive,
     selectedCountryInfo,
+    resetGlobe,
     selectedProvince,
   ]);
 
@@ -321,7 +336,7 @@ export default function Home() {
   }
 
   function resetView() {
-    if (showGlobeHud) globeRef.current?.resetOrbit();
+    if (showGlobeHud) resetGlobe();
     else mapRef.current?.resetCamera();
   }
 
@@ -339,15 +354,29 @@ export default function Home() {
     setJournal(prev => !prev);
   }
 
+  function managePhotos() {
+    stopPlayback();
+    setPanel(null);
+    setLightRoute(null);
+    setManagingPhotos(true);
+  }
+
   // The journal is available in all three scenes. Finish any camera transfer
   // before asking the national scene to focus a stop or start playback.
-  async function openInChina(action: "film" | "replay" | "tour" | { province: string }) {
+  async function openInChina(action: "film" | "replay" | "tour" | { province: string } | { route: string[] }) {
     setPanel(null);
     setJournal(false);
     stopPlayback();
     if (appMode === "globe") await enterChinaMode();
     else if (appMode === "province") await exitProvinceCityMap();
-    if (action === "film") setFilmOpen(true);
+    setLightRoute(null);
+    if (typeof action === "object" && "route" in action) {
+      chinaMapRef.current?.updateProvinceSelected(null);
+      chinaMapRef.current?.bindProvinceInfoCard(null);
+      chinaMapRef.current?.resetCamera();
+      handleMapDisplayModeChange("photo");
+      setLightRoute(action.route);
+    } else if (action === "film") setFilmOpen(true);
     else if (action === "replay" || action === "tour") {
       setSelectedProvince(null);
       setSelectedProvinceName(null);
@@ -365,7 +394,10 @@ export default function Home() {
   return (
     <div className={`globe-page ${showGlobeHud ? "globe-page--globe" : "globe-page--map"}`}>
       <div className="globe-page__atmosphere" aria-hidden="true" />
+      {managingPhotos && <LocalPhotos province={currentProvinceName ?? selectedProvinceName}
+        city={selectedCityName} onClose={() => setManagingPhotos(false)} />}
       {showJournal && <TravelSidebar selected={selectedProvinceName}
+        onPhotos={managePhotos} onLightFootprints={route => void openInChina({ route })}
         onClose={() => setJournal(false)} onVisit={province => void openInChina({ province })}
         onFilm={() => void openInChina("film")} onReplay={() => void openInChina("replay")} />}
 
@@ -409,6 +441,7 @@ export default function Home() {
             setPanel(null);
           }}
           scenicTourActive={scenicTourActive}
+          lightRoute={lightRoute}
           travelReplayActive={travelReplayActive}
           filmOpen={filmOpen}
           onCloseFilm={() => setFilmOpen(false)}
@@ -567,6 +600,8 @@ export default function Home() {
             {showGlobeHud && <button className="enter-china-cta" onClick={enterChinaMode}>
               进入中国<AtlasIcon name="right" /><MountainPrint /><Fireflies />
             </button>}
+            {lightRoute && appMode === "china" && !playing && <button className="return-footprints"
+              onClick={() => setLightRoute(null)}>已点亮 {lightRoute.length} 个地区　·　显示全部足迹</button>}
             {playing && <button className="atlas-stop" onClick={stopPlayback}>
               <AtlasIcon name="stop" />{scenicTourActive ? "停止巡礼" : "停止回放"}
             </button>}
@@ -612,6 +647,7 @@ export default function Home() {
         />
 
         <ProvincePhotoVault
+          onPhotos={managePhotos}
           key={`vault-${selectedProvinceName}`}
           provinceName={selectedProvinceName}
           visible={!flying && !filmOpen && appMode === "china" && !!selectedProvince && !cityPhotoVaultVisible}
@@ -626,6 +662,7 @@ export default function Home() {
         />
 
         <CityPhotoVault
+          onPhotos={managePhotos}
           key={`city-${selectedCityName}`}
           visible={appMode === "province" && cityPhotoVaultVisible}
           provinceName={currentProvinceName}

@@ -20,7 +20,9 @@ export function photosFor(province: LandmarkProvince): FilmPhoto[] {
 
 export function makeShot(province: LandmarkProvince): FilmShot {
   const entry = store[province];
-  const photo = photosFor(province)[0] ?? null;
+  const photos = photosFor(province);
+  // Prefer personal images to sample catalogue entries without a local file.
+  const photo = photos.find(item => item.localId) ?? photos[0] ?? null;
   const title = getProvinceTotemMeta(province).title;
   const caption = province === "广东省" ? "广州塔 · 珠江夜色" :
     province === "浙江省" ? "西湖夕照" : title;

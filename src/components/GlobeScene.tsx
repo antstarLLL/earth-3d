@@ -11,7 +11,8 @@ import {
 } from "react";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
-import { geoCentroid } from "d3-geo";
+import { sculptureAnchor, worldMotifs } from "@/utils/world/catalogue";
+import { createConstellation } from "@/utils/world/constellation";
 import gsap from "gsap";
 import * as THREE from "three";
 import type { GlobeMethods } from "react-globe.gl";
@@ -46,6 +47,7 @@ export type SearchableCountry = {
   nameZh: string;
   nameEn: string;
   region: string;
+  sculpture?: string;
 };
 
 export type GlobePolygon = GeoJSON.Feature & {
@@ -55,6 +57,7 @@ export type GlobePolygon = GeoJSON.Feature & {
     countryKey?: string;
     partitionKey?: string;
     restInfo?: CountryPanelInfo;
+    anchor?: [number, number];
   };
 };
 
@@ -81,6 +84,10 @@ export type GlobeSceneHandle = {
   resetOrbit: () => void;
 };
 
+const regionNames = new Intl.DisplayNames(["zh-CN"], { type: "region" });
+const extraLabels: Record<string, string> = {
+  "N. Cyprus": "北塞浦路斯", Somaliland: "索马里兰", Kosovo: "科索沃", Taiwan: "台湾地区",
+};
 const CHINA_BEACON_RINGS = [
   { lat: 35.8, lng: 104.2, maxR: 5.2, propagationSpeed: 1.15, repeatPeriod: 2400 },
 ];
@@ -102,6 +109,8 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
   ref,
 ) {
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
+  const sculpture = useRef<ReturnType<typeof createConstellation> | null>(null);
+  const focused = useRef<string | null>(null);
   const rigRafRef = useRef<number>(0);
   const appModeRef = useRef(appMode);
   const flyingToChinaRef = useRef(false);
@@ -121,7 +130,7 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
     const globe = globeRef.current;
     if (!globe) return;
     const exploring = appModeRef.current === "globe" && !flyingToChinaRef.current;
-    globe.controls().autoRotate = exploring && autoRotateRef.current && !document.hidden;
+    globe.controls().autoRotate = exploring && autoRotateRef.current && !focused.current && !document.hidden;
     // pointOfView needs the globe's render loop until its last visible frame.
     if ((exploring || flyingToChinaRef.current) && !document.hidden) {
       globe.resumeAnimation();
@@ -250,8 +259,11 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
               ...props,
               isoA2,
               countryKey,
+              anchor: sculptureAnchor(f.geometry),
               label:
                 meta?.nameZh ??
+                extraLabels[props.name as string] ??
+                (isoA2 ? regionNames.of(isoA2) : null) ??
                 (props.name as string) ??
                 (props.NAME as string) ??
                 countryKey,
@@ -277,6 +289,7 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
               nameZh: meta?.nameZh ?? poly.properties?.label ?? key,
               nameEn: meta?.nameEn ?? (poly.properties?.name as string) ?? key,
               region: meta?.region ?? "全球",
+              sculpture: worldMotifs[poly.properties?.name]?.title,
             });
           }
           onCountriesReady(searchable);
@@ -367,19 +380,11 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
       const meta = countryMeta[iso as keyof typeof countryMeta];
       let lat = meta?.lat ?? 20;
       let lng = meta?.lng ?? 104;
-      if (poly?.geometry) {
-        try {
-          const c = geoCentroid(poly as GeoJSON.Feature);
-          lat = c[1];
-          lng = c[0];
-        } catch {
-          /* fallback to meta */
-        }
-      }
+      if (poly?.properties?.anchor) [lng, lat] = poly.properties.anchor;
       const globe = globeRef.current;
       if (!globe) return;
       const altitude = options?.altitude ?? 1.62;
-      const durationMs = options?.durationMs ?? 1150;
+      const durationMs = options?.durationMs ?? (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1150);
       globe.pointOfView({ lat, lng, altitude }, durationMs);
     },
     [polygons],
@@ -406,12 +411,13 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
       countryKey,
       isoA2: iso || "--",
       nameZh: meta?.nameZh ?? restInfo?.nameZh ?? fallbackName,
-      nameEn: meta?.nameEn ?? restInfo?.nameEn ?? fallbackName,
+      nameEn: meta?.nameEn ?? restInfo?.nameEn ?? poly.properties?.name ?? fallbackName,
       capital: meta?.capital ?? restInfo?.capital ?? "暂无数据",
       region: meta?.region ?? restInfo?.region ?? "暂无数据",
       population: meta?.population ?? restInfo?.population ?? "暂无数据",
       area: meta?.area ?? restInfo?.area ?? "暂无数据",
       flag: metaFlag ?? restInfo?.flag,
+      sculpture: worldMotifs[poly.properties?.name]?.title,
     };
   }, [getCountryKey]);
 
@@ -424,18 +430,10 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
       if (!poly) return;
       const info = buildCountryInfo(poly);
       onSelectCountry({ countryKey: info.countryKey, info });
-      if (info.countryKey !== "CN" && info.isoA2 !== "CN") {
-        flyToCountry(info.countryKey);
-      }
+      if (info.countryKey !== "CN") flyToCountry(info.countryKey);
     },
     [buildCountryInfo, flyToCountry, onSelectCountry, polygons],
   );
-
-  useEffect(() => {
-    if (!selectedCountry || !globeRef.current) return;
-    if (selectedCountry === "CN" || appMode !== "globe") return;
-    flyToCountry(selectedCountry);
-  }, [selectedCountry, flyToCountry, polygons.length, appMode]);
 
   // Mount properly scaled celestial rig (true R=100 clouds, Fresnel atmosphere, armillary rings, 3D stars)
   useEffect(() => {
@@ -454,6 +452,7 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
         return;
       }
       mountedGlobe = globe;
+      sculpture.current = createConstellation(globe.scene(), globe.camera(), globe.renderer());
 
       const controls = globe.controls();
       controls.autoRotate = autoRotateRef.current;
@@ -522,6 +521,7 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
               mat.uniforms.uTime.value = t;
             }
             rig.update(t, sunDir, cinematicMixRef.current);
+            sculpture.current?.update(t);
 
             if (onTelemetryChange && now - lastTelemetryTime > 140) {
               lastTelemetryTime = now;
@@ -557,6 +557,8 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
     return () => {
       cancelled = true;
       cancelAnimationFrame(rigRafRef.current);
+      sculpture.current?.dispose();
+      sculpture.current = null;
       if (celestialRigRef.current && mountedGlobe) {
         mountedGlobe.scene().remove(celestialRigRef.current.group);
         celestialRigRef.current.dispose();
@@ -565,6 +567,36 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
       cloudTexture?.dispose();
     };
   }, [onTelemetryChange, polygons.length, syncGlobeAnimation]);
+
+  const preview = selectedCountry || hoveredCountry;
+  useEffect(() => {
+    focused.current = selectedCountry;
+    syncGlobeAnimation();
+  }, [selectedCountry, syncGlobeAnimation]);
+
+  useEffect(() => {
+    const globe = globeRef.current;
+    const layer = sculpture.current;
+    if (!globe || !layer) return;
+    const poly = polygons.find(item => item.properties?.countryKey === preview);
+    const name = poly?.properties?.name;
+    const anchor = poly?.properties?.anchor;
+    const motif = worldMotifs[name];
+    if (appMode !== "globe" || !motif || !anchor) {
+      layer.show(null);
+      return;
+    }
+    const selected = !!selectedCountry;
+    const [lng, lat] = anchor;
+    const location = globe.getCoords(lat, lng, selected ? GLOBE_ALTITUDE.selected : GLOBE_ALTITUDE.hover);
+    const show = () => layer.show({ name, motif, selected, anchor: new THREE.Vector3().copy(location) });
+    if (selected) show();
+    else {
+      layer.show(null);
+      const timer = window.setTimeout(show, 380);
+      return () => window.clearTimeout(timer);
+    }
+  }, [appMode, polygons, preview, selectedCountry]);
 
   const handlePolygonHover = useCallback(
     (d: object | null) => {
@@ -582,16 +614,10 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
   const handlePolygonClick = useCallback(
     (d: object) => {
       if (appMode !== "globe") return;
-      const poly = d as GlobePolygon;
-      const countryKey = getCountryKey(poly);
-      if (!countryKey) return;
-      const info = buildCountryInfo(poly);
-      onSelectCountry({ countryKey, info });
-      if (countryKey !== "CN" && info.isoA2 !== "CN") {
-        flyToCountry(countryKey);
-      }
+      const key = getCountryKey(d);
+      if (key) selectCountryByKey(key);
     },
-    [appMode, buildCountryInfo, flyToCountry, getCountryKey, onSelectCountry],
+    [appMode, getCountryKey, selectCountryByKey],
   );
 
   const enterChinaMode = useCallback(async () => {
@@ -610,6 +636,7 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
       transformOrigin: "50% 48%",
     });
 
+    sculpture.current?.hideImmediately();
     flyingToChinaRef.current = true;
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       flyToCountry("CN", { altitude: 1.18, durationMs: 1250 });

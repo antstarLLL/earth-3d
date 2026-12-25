@@ -9,7 +9,7 @@ export type FootprintNode = {
 
 export type FootprintBeaconLayer = {
   group: THREE.Group;
-  setNodes: (nodes: FootprintNode[]) => void;
+  setNodes: (nodes: FootprintNode[], ordered?: boolean) => void;
   setVisible: (visible: boolean) => void;
   update: (timeSec: number) => void;
   dispose: () => void;
@@ -40,8 +40,11 @@ const PILLAR_FRAGMENT = /* glsl */ `
 
   void main() {
     // Cylinder UV.y goes 0 at bottom to 1 at top
-    float verticalFade = pow(1.0 - vUv.y, 1.65) * smoothstep(0.0, 0.08, vUv.y);
-    float fresnel = pow(1.0 - abs(dot(vNormal, vViewDir)), 1.4);
+    // MSAA can extrapolate past the edge of a thin cylinder. Negative
+    // fractional powers produce NaNs that spread through the bloom pass.
+    float height = clamp(vUv.y, 0., 1.);
+    float verticalFade = pow(1.0 - height, 1.65) * smoothstep(0.0, 0.08, height);
+    float fresnel = pow(max(0., 1.0 - abs(dot(vNormal, vViewDir))), 1.4);
     float scan = 0.65 + 0.35 * sin(vUv.y * 14.0 - uTime * 3.2 + uPhase);
     float pulse = 0.85 + 0.15 * sin(uTime * 2.1 + uPhase);
     vec3 col = mix(uColorBase, uColorTop, vUv.y) * (0.54 + fresnel * 0.42);
@@ -72,8 +75,8 @@ const RING_FRAGMENT = /* glsl */ `
     float wave1 = fract(uTime * 0.42 + uPhase);
     float wave2 = fract(uTime * 0.42 + uPhase + 0.5);
 
-    float ring1 = exp(-pow((r - wave1) * 14.0, 2.0)) * (1.0 - wave1);
-    float ring2 = exp(-pow((r - wave2) * 14.0, 2.0)) * (1.0 - wave2);
+    float ring1 = exp(-pow(abs(r - wave1) * 14.0, 2.0)) * (1.0 - wave1);
+    float ring2 = exp(-pow(abs(r - wave2) * 14.0, 2.0)) * (1.0 - wave2);
     float core = exp(-r * r * 18.0) * 0.48;
 
     float alpha = clamp((ring1 + ring2) * 0.56 + core, 0.0, 0.85);
@@ -122,7 +125,12 @@ export function createFootprintBeaconLayer(): FootprintBeaconLayer {
   const geometries: THREE.BufferGeometry[] = [];
   const otherMaterials: THREE.Material[] = [];
 
+  const beacons: THREE.Group[] = [];
+  const arcs: THREE.TubeGeometry[] = [];
+  let revealStart: number | null = null;
   const clear = () => {
+    beacons.length = arcs.length = 0;
+    revealStart = null;
     for (const g of geometries) g.dispose();
     for (const m of shaderMaterials) m.dispose();
     for (const m of otherMaterials) m.dispose();
@@ -132,18 +140,26 @@ export function createFootprintBeaconLayer(): FootprintBeaconLayer {
     group.clear();
   };
 
-  const setNodes = (nodes: FootprintNode[]) => {
+  const setNodes = (nodes: FootprintNode[], ordered = false) => {
     clear();
     if (!nodes.length) return;
 
+    const animate = ordered && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (animate) revealStart = -1;
     const maxPhotos = Math.max(1, ...nodes.map((n) => n.photoCount));
     const baseGold = new THREE.Color("#f3c978");
     const topJade = new THREE.Color("#88ecff");
     const coral = new THREE.Color("#f49b89");
 
     nodes.forEach((node, idx) => {
+      const beacon = new THREE.Group();
+      beacon.position.copy(node.position);
+      beacon.name = node.name;
+      beacon.visible = !animate;
+      beacons.push(beacon);
+      group.add(beacon);
       const weight = Math.sqrt(Math.max(node.photoCount, 1) / maxPhotos);
-      const pillarHeight = 0.42 + weight * 0.95;
+      const pillarHeight = 0.34 + weight * 0.68;
       const pillarRadius = 0.028 + weight * 0.024;
       const phase = idx * 0.67;
 
@@ -177,9 +193,8 @@ export function createFootprintBeaconLayer(): FootprintBeaconLayer {
       shaderMaterials.push(pillarMat);
 
       const pillarMesh = new THREE.Mesh(cylGeom, pillarMat);
-      pillarMesh.position.copy(node.position);
       pillarMesh.renderOrder = 46;
-      group.add(pillarMesh);
+      beacon.add(pillarMesh);
 
       // Crown starlight orb at tip of light pillar
       const orbGeom = new THREE.SphereGeometry(0.032 + weight * 0.018, 14, 14);
@@ -193,13 +208,9 @@ export function createFootprintBeaconLayer(): FootprintBeaconLayer {
       });
       otherMaterials.push(orbMat);
       const orbMesh = new THREE.Mesh(orbGeom, orbMat);
-      orbMesh.position.set(
-        node.position.x,
-        node.position.y,
-        node.position.z + pillarHeight * 0.92,
-      );
+      orbMesh.position.z = pillarHeight * .92;
       orbMesh.renderOrder = 48;
-      group.add(orbMesh);
+      beacon.add(orbMesh);
 
       // Animated ground pulse ring
       const ringSize = 0.34 + weight * 0.28;
@@ -220,13 +231,13 @@ export function createFootprintBeaconLayer(): FootprintBeaconLayer {
       });
       shaderMaterials.push(ringMat);
       const ringMesh = new THREE.Mesh(ringGeom, ringMat);
-      ringMesh.position.set(node.position.x, node.position.y, node.position.z + 0.015);
+      ringMesh.position.z = .015;
       ringMesh.renderOrder = 45;
-      group.add(ringMesh);
+      beacon.add(ringMesh);
     });
 
     // Chronological journey arcs connecting visited nodes
-    const sorted = [...nodes].sort((a, b) =>
+    const sorted = ordered ? nodes : [...nodes].sort((a, b) =>
       (a.lastVisit ?? "0000").localeCompare(b.lastVisit ?? "0000"),
     );
 
@@ -239,6 +250,8 @@ export function createFootprintBeaconLayer(): FootprintBeaconLayer {
 
       const curve = new THREE.QuadraticBezierCurve3(from.clone(), mid, to.clone());
       const arcGeom = new THREE.TubeGeometry(curve, 56, 0.012, 8, false);
+      if (animate) arcGeom.setDrawRange(0, 0);
+      arcs.push(arcGeom);
       geometries.push(arcGeom);
 
       const arcMat = new THREE.ShaderMaterial({
@@ -268,6 +281,22 @@ export function createFootprintBeaconLayer(): FootprintBeaconLayer {
 
   const update = (timeSec: number) => {
     if (!group.visible) return;
+    if (revealStart !== null) {
+      if (revealStart < 0) revealStart = timeSec;
+      const step = Math.min(.94, 9 / beacons.length);
+      const progress = (timeSec - revealStart) / step;
+      beacons.forEach((beacon, i) => {
+        const lift = THREE.MathUtils.smoothstep(progress - i, 0, .62);
+        beacon.visible = lift > 0;
+        beacon.scale.z = lift;
+        const arc = arcs[i];
+        if (arc) {
+          const fraction = THREE.MathUtils.smoothstep(progress - i, .28, 1);
+          arc.setDrawRange(0, Math.floor(arc.index!.count * fraction / 6) * 6);
+        }
+      });
+      if (progress >= beacons.length) revealStart = null;
+    }
     for (const mat of shaderMaterials) {
       if (mat.uniforms.uTime) {
         mat.uniforms.uTime.value = timeSec;
