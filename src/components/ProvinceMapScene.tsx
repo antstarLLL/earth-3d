@@ -30,7 +30,7 @@ import type { VaultPhoto } from "@/components/PhotoPreviewModal";
 import TerrainExaggerationControl from "@/components/TerrainExaggerationControl";
 import TerrainSourceHint from "@/components/TerrainSourceHint";
 import ParticleTerrainControl from "@/components/ParticleTerrainControl";
-import travelPhotoStore from "@/data/travelPhotoStore.json";
+import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
 import { animateProvinceLift } from "@/utils/animationManager";
 import { createChinaProjection } from "@/utils/geoProjection";
 import { createChinaMapMaterials } from "@/utils/materialFactory";

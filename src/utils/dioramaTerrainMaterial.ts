@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { seasonalTerrain } from "./mapSeasons";
 import type { MapTheme } from "@/theme/mapThemes";
 
 const TERRAIN_VERTEX = /* glsl */ `
@@ -13,8 +14,10 @@ const TERRAIN_VERTEX = /* glsl */ `
   varying vec2 vMaskUv;
   varying vec2 vGeoUv;
   varying vec3 vWorldPos;
+  varying vec2 vMapXY;
 
   void main() {
+    vMapXY = position.xy;
     vElev = aNormElev;
     vMaskUv = uv;
     vGeoUv = aGeoUv;
@@ -31,6 +34,7 @@ const TERRAIN_VERTEX = /* glsl */ `
 `;
 
 const TERRAIN_FRAGMENT = /* glsl */ `
+  ${seasonalTerrain}
   uniform sampler2D uMaskMap;
   uniform sampler2D uHillshadeMap;
   uniform float uHasMask;
@@ -49,6 +53,7 @@ const TERRAIN_FRAGMENT = /* glsl */ `
   varying vec2 vMaskUv;
   varying vec2 vGeoUv;
   varying vec3 vWorldPos;
+  varying vec2 vMapXY;
 
   vec3 hypsometricPalette(float hn, float slope) {
     // Museum-grade topographic mineral palette (deep coastal jade -> emerald valley ->
@@ -111,6 +116,7 @@ const TERRAIN_FRAGMENT = /* glsl */ `
 
     // Convert sRGB hypsometric palette into Linear space for OutputPass ACES + gamma accuracy
     vec3 baseColor = pow(hypsometricPalette(clamp(vElev, 0.0, 1.0), slope), vec3(2.2));
+    baseColor = seasonalColor(baseColor, vElev, slope, vWorldPos.xy);
 
     // Subtle Natural Earth shaded relief texture detail (sampled via true geographic UV)
     if (uHasHillshade > 0.5) {
@@ -151,6 +157,8 @@ const TERRAIN_FRAGMENT = /* glsl */ `
     float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
     float rimAlign = max(dot(N, normalize(uRimLightDir)), 0.0);
     color += uRimColor * fresnel * (0.20 + rimAlign * 0.65) * uRimIntensity * 0.45;
+
+    color = lightSurface(color, vMapXY);
 
     // Understated champagne-gold border bevel along the clipped GeoJSON coastline/frontier
     float borderShimmer = 0.85 + 0.15 * sin(uTime * 1.4 + vWorldPos.x * 2.5);
@@ -200,6 +208,7 @@ export function createDioramaTerrainMaterial(
     vertexShader: TERRAIN_VERTEX,
     fragmentShader: TERRAIN_FRAGMENT,
     uniforms: {
+      uSeasons: { value: new THREE.Vector4(0,0,0,0) },
       uMaskMap: { value: maskTexture },
       uHillshadeMap: { value: hillshadeTexture },
       uHasMask: { value: maskTexture ? 1.0 : 0.0 },

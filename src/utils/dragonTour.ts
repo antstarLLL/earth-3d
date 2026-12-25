@@ -34,10 +34,10 @@ const passages: Record<Stop, Passage> = {
     [.66, 1.22, .46], [-.68, 1.01, .37], [-1.61, .26, .69],
     [-1.12, -.23, 1.61], [-.22, .32, 1.79], [.96, .76, 1.19], [1.32, -.23, 1.04],
   ],
-  // A rising helix around the lit waist of Canton Tower.
+  // Keep the tower and the Pearl River in front of the dragon throughout.
   广东省: [
-    [-1.26, .51, .45], [-.97, -.72, .54], [.53, -1.02, .82],
-    [1.29, -.06, 1.12], [.46, 1.08, 1.2], [-1.08, .79, 1.37], [-1.27, -.35, 1.58],
+    [-1.58, 1.48, .56], [-1.14, 1.09, .9], [-.36, 1.31, .56],
+    [.42, 1.57, .76], [1.26, 1.28, .41], [1.53, 1.69, .76], [.78, 2.04, .48],
   ],
   上海市: [
     [-1.38, -.32, .67], [-.87, .47, 1.28], [.19, .98, .74],
@@ -208,7 +208,7 @@ const gestures: Record<Stop, Gesture> = {
 };
 
 const beat = .59;
-const duration = 10 * beat;
+export const TOUR_STOP_SECONDS = 10 * beat;
 const smooth = THREE.MathUtils.smootherstep;
 const pulse = (t: number, peak: number, width: number) =>
   1 - smooth(Math.abs(t - peak), 0, width);
@@ -230,6 +230,7 @@ export function createDragonTour(
   anchorFor: (name: Stop) => THREE.Vector3,
   select: (name: Stop) => void,
   start: Stop,
+  route: readonly Stop[] = LANDMARK_PROVINCES,
 ) {
   const pose = {
     position: head.clone(), forward: direction.clone(), focus: new THREE.Vector3(), attention: 0, bank: 0,
@@ -240,19 +241,19 @@ export function createDragonTour(
   const fromTarget = target.clone(), fromCamera = camera.position.clone();
   const centre = new THREE.Vector3(), eye = new THREE.Vector3();
   const ahead = new THREE.Vector3(), behind = new THREE.Vector3();
-  let index = LANDMARK_PROVINCES.indexOf(start), elapsed = 0, angle = 0, distance = 0;
+  let index = route.indexOf(start), elapsed = 0, angle = 0, distance = 0;
   let name: Stop, anchor: THREE.Vector3;
   let selected = false;
 
   function depart() {
     selected = false;
-    name = LANDMARK_PROVINCES[index % LANDMARK_PROVINCES.length];
+    name = route[index % route.length];
     anchor = anchorFor(name);
-    angle = index % 2 === 0 ? .22 : -.22;
+    angle = name === "广东省" ? -Math.atan2(.85, 2.95) : index % 2 === 0 ? .22 : -.22;
     fromTarget.copy(target);
     fromCamera.copy(camera.position);
     centre.copy(anchor);
-    centre.z += .77;
+    centre.z += name === "广东省" ? .73 : .77;
     distance = fromTarget.distanceTo(centre);
 
     points[0].copy(pose.position).sub(velocity);
@@ -270,7 +271,7 @@ export function createDragonTour(
     path.y -= (points[4].x - points[2].x) * .17;
     // Start turning for the next destination while still in the wide part
     // of this arc. Keep the turn on one side even on a near reversal.
-    const following = LANDMARK_PROVINCES[(index + 1) % LANDMARK_PROVINCES.length];
+    const following = route[(index + 1) % route.length];
     const next = anchorFor(following).sub(points[10]);
     velocity.subVectors(points[10], points[9]);
     const heading = Math.atan2(velocity.y, velocity.x);
@@ -286,8 +287,8 @@ export function createDragonTour(
   depart();
   return (dt: number) => {
     elapsed += dt;
-    if (elapsed >= duration) {
-      elapsed -= duration;
+    if (elapsed >= TOUR_STOP_SECONDS) {
+      elapsed -= TOUR_STOP_SECONDS;
       pose.position.copy(points[11]);
       depart();
     }
@@ -319,11 +320,12 @@ export function createDragonTour(
     // of the trip, then keep orbiting gently during the close-up.
     const travel = smooth(elapsed, .27, 2.16);
     const arc = 4 * travel * (1 - travel);
-    const orbit = angle * (.4 + 1.15 * smooth(elapsed, 1, duration));
+    const canton = name === "广东省";
+    const orbit = canton ? angle : angle * (.4 + 1.15 * smooth(elapsed, 1, TOUR_STOP_SECONDS));
     const width = Math.max(1, 1.28 / camera.aspect);
-    const radius = (3.39 + .19 * (1 - smooth(elapsed, 1.5, 4.9))) * width;
+    const radius = (canton ? Math.hypot(.85, 2.95) : 3.39 + .19 * (1 - smooth(elapsed, 1.5, 4.9))) * width;
     target.lerpVectors(fromTarget, centre, travel);
-    eye.set(Math.sin(orbit) * radius, -Math.cos(orbit) * radius, 1.54 * width).add(centre);
+    eye.set(Math.sin(orbit) * radius, -Math.cos(orbit) * radius, (canton ? 1.42 : 1.54) * width).add(centre);
     camera.position.lerpVectors(fromCamera, eye, travel);
     camera.position.z += arc * (.39 + .28 * distance);
     camera.position.y -= arc * (.17 + .18 * distance);

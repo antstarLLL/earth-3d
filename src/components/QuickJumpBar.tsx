@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppMode } from "@/types/province";
 import type { SearchableCountry } from "@/components/GlobeScene";
 import provinceMeta from "@/data/provinceMeta.json";
-import travelPhotoStore from "@/data/travelPhotoStore.json";
+import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
 
 type QuickJumpBarProps = {
   appMode: AppMode;

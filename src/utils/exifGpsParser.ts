@@ -2,8 +2,6 @@ export type ParsedPhotoExif = {
   lat: number;
   lng: number;
   dateStr: string | null;
-  fileName: string;
-  previewUrl: string;
 };
 
 function readRational(view: DataView, offset: number, littleEndian: boolean): number {
@@ -22,8 +20,8 @@ function dmsToDecimal(d: number, m: number, s: number, ref: string): number {
  * Zero-dependency, privacy-first browser EXIF GPS parser for JPEG photos.
  * Reads APP1 EXIF tags locally via ArrayBuffer — nothing is ever uploaded!
  */
-export async function parseJpegExifGps(file: File): Promise<ParsedPhotoExif | null> {
-  const buf = await file.arrayBuffer();
+export async function readPhotoMetadata(file: File) {
+  const buf = await file.slice(0, 512 * 1024).arrayBuffer();
   const view = new DataView(buf);
   if (view.byteLength < 12 || view.getUint16(0, false) !== 0xffd8) {
     return null;
@@ -59,6 +57,13 @@ export async function parseJpegExifGps(file: File): Promise<ParsedPhotoExif | nu
   const entryCount = view.getUint16(ifd0Offset, littleEndian);
   let gpsIfdOffset = -1;
   let dateStr: string | null = null;
+  let exifIfd = -1;
+  function readDate(entry: number) {
+    const start = exifStart + view.getUint32(entry + 8, littleEndian);
+    if (start + 10 > view.byteLength) return null;
+    const date = new TextDecoder().decode(new Uint8Array(buf, start, 10));
+    return /^\d{4}:\d{2}:\d{2}$/.test(date) ? date.replace(/:/g, "-") : null;
+  }
 
   for (let i = 0; i < entryCount; i += 1) {
     const entry = ifd0Offset + 2 + i * 12;
@@ -66,19 +71,25 @@ export async function parseJpegExifGps(file: File): Promise<ParsedPhotoExif | nu
     const tag = view.getUint16(entry, littleEndian);
     if (tag === 0x8825) {
       gpsIfdOffset = exifStart + view.getUint32(entry + 8, littleEndian);
+    } else if (tag === 0x8769) {
+      exifIfd = exifStart + view.getUint32(entry + 8, littleEndian);
     } else if (tag === 0x0132) {
-      const valOff = exifStart + view.getUint32(entry + 8, littleEndian);
-      if (valOff + 10 <= view.byteLength) {
-        let s = "";
-        for (let k = 0; k < 10; k += 1) {
-          s += String.fromCharCode(view.getUint8(valOff + k));
-        }
-        dateStr = s.replace(/:/g, "-");
-      }
+      dateStr = readDate(entry);
     }
   }
 
-  if (gpsIfdOffset < 0 || gpsIfdOffset + 2 > view.byteLength) return null;
+  if (exifIfd >= 0 && exifIfd + 2 <= view.byteLength) {
+    const count = view.getUint16(exifIfd, littleEndian);
+    for (let i = 0; i < count; i++) {
+      const entry = exifIfd + 2 + i * 12;
+      if (entry + 12 > view.byteLength) break;
+      if (view.getUint16(entry, littleEndian) === 0x9003) {
+        dateStr = readDate(entry) ?? dateStr;
+        break;
+      }
+    }
+  }
+  if (gpsIfdOffset < 0 || gpsIfdOffset + 2 > view.byteLength) return { dateStr };
 
   const gpsCount = view.getUint16(gpsIfdOffset, littleEndian);
   let latRef = "N";
@@ -106,16 +117,14 @@ export async function parseJpegExifGps(file: File): Promise<ParsedPhotoExif | nu
     }
   }
 
-  if (!latDms || !lngDms) return null;
+  if (!latDms || !lngDms) return { dateStr };
   const lat = dmsToDecimal(latDms[0], latDms[1], latDms[2], latRef);
   const lng = dmsToDecimal(lngDms[0], lngDms[1], lngDms[2], lngRef);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return { dateStr };
+  return { lat, lng, dateStr };
+}
 
-  return {
-    lat,
-    lng,
-    dateStr,
-    fileName: file.name,
-    previewUrl: URL.createObjectURL(file),
-  };
+export async function parseJpegExifGps(file: File): Promise<ParsedPhotoExif | null> {
+  const metadata = await readPhotoMetadata(file);
+  return metadata && "lat" in metadata && metadata.lat !== undefined ? metadata : null;
 }

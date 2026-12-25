@@ -1,6 +1,6 @@
 "use client";
 
-import travelPhotoStore from "@/data/travelPhotoStore.json";
+import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
 import type { AppMode, MapDisplayMode } from "@/types/province";
 
 type ChinaModeHeaderProps = {

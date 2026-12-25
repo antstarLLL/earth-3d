@@ -15,6 +15,9 @@ import type {
 } from "@/components/GlobeScene";
 import MapBreadcrumb from "@/components/MapBreadcrumb";
 import MapDisplayModeToggle from "@/components/MapDisplayModeToggle";
+import SkyControls from "@/components/SkyControls";
+import { originalSky } from "@/utils/mapAtmosphere";
+import SeasonPicker, { type MapSeason } from "@/components/SeasonPicker";
 import QuickJumpBar from "@/components/QuickJumpBar";
 import TerrainLegend from "@/components/TerrainLegend";
 import TransitionVeil from "@/components/TransitionVeil";
@@ -30,7 +33,7 @@ import type { TotemDisplayMode } from "@/utils/provinceParticleTotems";
 import type { ProvinceTotemMeta } from "@/utils/totemSculptures";
 import { isLandmark } from "@/utils/landmarkStops";
 import { resolveProvinceAdcodeValue } from "@/lib/provinceAdcodes";
-import travelPhotoStore from "@/data/travelPhotoStore.json";
+import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
 import { downloadTravelFootprintPoster } from "@/utils/posterGenerator";
 
 const GlobeScene = dynamic(() => import("@/components/GlobeScene"), { ssr: false });
@@ -62,9 +65,12 @@ export default function Home() {
   const [bloomEnabled, setBloomEnabled] = useState(true);
   const [totemMode, setTotemMode] = useState<TotemDisplayMode>("all");
   const [dragonVisible, setDragonVisible] = useState(true);
+  const [season, setSeason] = useState<MapSeason>("original");
   const [flying, setFlying] = useState(false);
   const [scenicTourActive, setScenicTourActive] = useState(false);
+  const [filmOpen, setFilmOpen] = useState(false);
   const [travelReplayActive, setTravelReplayActive] = useState(false);
+  const [sky, setSky] = useState(originalSky);
   const [utcHourOffset, setUtcHourOffset] = useState(0);
   const [showOceanCurrents, setShowOceanCurrents] = useState(true);
   const [activeTotem, setActiveTotem] = useState<ProvinceTotemMeta | null>(null);
@@ -209,7 +215,7 @@ export default function Home() {
 
   // Global keyboard shortcuts: 1-4 display modes, R reset camera, Escape step back
   useEffect(() => {
-    if (flying) return;
+    if (flying || filmOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const activeTag = document.activeElement?.tagName;
       if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
@@ -263,6 +269,7 @@ export default function Home() {
     cityPhotoVaultVisible,
     exitProvinceCityMap,
     flying,
+    filmOpen,
     handleMapDisplayModeChange,
     scenicTourActive,
     selectedCountryInfo,
@@ -310,9 +317,14 @@ export default function Home() {
           bloomEnabled={bloomEnabled}
           totemMode={totemMode}
           dragonVisible={dragonVisible}
+          season={season}
+          sky={sky}
+          utcHourOffset={utcHourOffset}
           onFlightChange={setFlying}
           scenicTourActive={scenicTourActive}
           travelReplayActive={travelReplayActive}
+          filmOpen={filmOpen}
+          onCloseFilm={() => setFilmOpen(false)}
           onStopScenicTour={() => setScenicTourActive(false)}
           onStopTravelReplay={() => setTravelReplayActive(false)}
           onActiveTotemChange={setActiveTotem}
@@ -321,7 +333,7 @@ export default function Home() {
             setSelectedProvinceName(province?.name ?? null);
             if (province?.name) {
               const storeAdcode = (
-                travelPhotoStore[province.name as keyof typeof travelPhotoStore] as
+                travelPhotoStore[province.name] as
                   | { adcode?: string }
                   | undefined
               )?.adcode;
@@ -383,6 +395,7 @@ export default function Home() {
                   <span aria-hidden="true">←</span>
                   <span>返回全球</span>
                 </button>
+                {appMode === "china" && <SeasonPicker value={season} onChange={setSeason} />}
               </div>
             )}
           </div>
@@ -477,6 +490,8 @@ export default function Home() {
                 <div className="map-camera-tools">
                   {appMode === "china" && (
                     <>
+                      <SkyControls value={sky} offset={utcHourOffset} onChange={setSky} onOffset={setUtcHourOffset}
+                        province={selectedProvinceName} />
                       <button
                         type="button"
                         className={`hud-icon-btn ${totemMode !== "off" ? "is-active" : ""}`}
@@ -511,6 +526,18 @@ export default function Home() {
                         title="按时间顺序自动飞行回放你的旅行足迹"
                       >
                         {travelReplayActive ? "⏸ 停止回放" : "▶ 足迹回放"}
+                      </button>
+                      <button
+                        type="button"
+                        className="hud-icon-btn"
+                        onClick={() => {
+                          setTravelReplayActive(false);
+                          setScenicTourActive(false);
+                          setFilmOpen(true);
+                        }}
+                        title="编辑旅行回忆电影，预览并导出视频"
+                      >
+                        ▷ 回忆电影
                       </button>
                       <button
                         type="button"
@@ -668,7 +695,10 @@ export default function Home() {
               max={12}
               step={0.5}
               value={utcHourOffset}
-              onChange={(e) => setUtcHourOffset(Number(e.target.value))}
+              onChange={e => {
+                setUtcHourOffset(Number(e.target.value));
+                setSky(prev => ({ ...prev, solar: true, live: undefined }));
+              }}
               style={{ width: 108, accentColor: "#e8c682", cursor: "pointer" }}
             />
             {utcHourOffset !== 0 && (

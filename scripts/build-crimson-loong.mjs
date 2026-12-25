@@ -152,11 +152,12 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   group.scale.setScalar(size);
   const phase = { value: 0 };
   const boost = { value: 0 };
+  const seasons = { value: new THREE.Vector4(0, 0, 0, 0) };
   const pilot = { position: new THREE.Vector3(), heading: 0, bank: 0, forward: null };
   const orientation = new THREE.Quaternion();
   let tourMix = 0, rollStart = -Infinity;
   let flying = false;
-  const { mesh, frames } = makeLoongBody(LEN, NS, radius, pal.seed, phase, boost);
+  const { mesh, frames } = makeLoongBody(LEN, NS, radius, pal.seed, phase, boost, seasons);
   const spine = frames.image.data;
   const head = look.head.group;
   const guide = makeLoongGuidance(spine, step, NS);
@@ -298,6 +299,8 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
     }
     const rollAge = Math.min(input.rollAge ?? Infinity, timeSec - rollStart);
     boost.value = input.flight?.boost ?? tour?.roar ?? 0;
+    if (input.seasons) seasons.value.copy(input.seasons);
+    else seasons.value.set(0, 0, 0, 0);
     const nod = sm(0, 0.24, nodAge) * (1 - sm(0.34, 0.95, nodAge));
     const flourish = sm(0, 0.38, rollAge) * (1 - sm(1.2, 2.1, rollAge));
     if (viewer) {
@@ -324,6 +327,14 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
     orbit(bearing(timeSec + h), timeSec + h, 0, next);
     const speed = size * prev.distanceTo(next) / (2 * h);
     st.wind.subVectors(prev, next).normalize().lerp(gaze.copy(fwd).negate(), chase).normalize();
+    // Project the shared map wind into the Y-up rig before bending both
+    // the whisker tubes and the head mane in the relative airflow.
+    if (input.wind) {
+      const gust = .54 + .095 * Math.sin(timeSec * 1.7);
+      st.wind.x += input.wind.x * gust;
+      st.wind.z -= input.wind.y * gust;
+      st.wind.normalize();
+    }
     st.speed = lerp(11 + 15 * sm(13, 43, speed), 28, chase);
     const flow = sm(3, 26, st.speed);
     effects.update(timeSec, 0.6 * surge + 0.4 * flow + 1.2 * flourish + 0.6 * nod + boost.value, rollAge);

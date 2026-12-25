@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { MapAtmosphere } from "./mapAtmosphere";
 import { createDragonPearl, type DragonIntent } from "./dragonPearl";
 import type { FlightPose } from "./dragonFlight";
 import type { DragonTourPose } from "./dragonTour";
@@ -17,7 +18,7 @@ type CrimsonLoongInstance = {
   head: THREE.Group;
   spine: Float32Array;
   update: (timeSec: number, viewer: THREE.Vector3, fov: number, height: number,
-    intent: DragonIntent & { flight?: Omit<FlightPose, "world">; tour?: DragonTourPose }) => void;
+    intent: DragonIntent & { flight?: Omit<FlightPose, "world">; tour?: DragonTourPose; seasons?: THREE.Vector4; wind?: THREE.Vector2 }) => void;
   dispose: () => void;
 };
 
@@ -79,6 +80,11 @@ const CLOUD_SEA_VERTEX = /* glsl */ `
 `;
 
 const CLOUD_SEA_FRAGMENT = /* glsl */ `
+  uniform vec4 uSeasons;
+  uniform vec2 uDrift;
+  uniform vec4 uDaylight;
+  uniform float uRain;
+  uniform float uCloudBias;
   uniform float uTime;
   uniform float uOpacity;
   varying vec2 vLocalXY;
@@ -118,11 +124,11 @@ const CLOUD_SEA_FRAGMENT = /* glsl */ `
     float envelope = outerFade * (0.28 + 0.72 * innerClear);
     if (envelope < 0.005) discard;
 
-    vec2 p1 = vLocalXY * 0.42 + vec2(uTime * 0.028, -uTime * 0.012);
-    vec2 p2 = vLocalXY * 0.85 - vec2(uTime * 0.018, uTime * 0.016);
+    vec2 p1 = (vLocalXY - uDrift) * 0.42 + vec2(uTime * 0.028, -uTime * 0.012);
+    vec2 p2 = (vLocalXY - uDrift) * 0.85 - vec2(uTime * 0.018, uTime * 0.016);
     float warp = fbm(p1);
     float cloud = fbm(p2 + vec2(warp * 1.45, -warp * 1.1));
-    float wisps = smoothstep(0.28, 0.78, cloud);
+    float wisps = smoothstep(0.28, 0.78, cloud + uCloudBias);
 
     vec3 deepMist = vec3(0.016, 0.036, 0.068);
     vec3 jadeMist = vec3(0.055, 0.145, 0.195);
@@ -130,7 +136,19 @@ const CLOUD_SEA_FRAGMENT = /* glsl */ `
 
     vec3 col = mix(deepMist, jadeMist, wisps * 0.85);
     col = mix(col, moonGold, smoothstep(0.54, 0.92, cloud) * 0.46);
+    col += uSeasons.x * vec3(.14,.38,.29) * wisps;
+    col += uSeasons.z * vec3(.59,.19,.038) * wisps;
+    col += uSeasons.w * vec3(.19,.41,.73) * wisps;
+    if(uRain > .001) {
+      float crest = smoothstep(.41,.65,cloud);
+      float rim = smoothstep(.4,.62,fbm(p2*1.8 + vec2(warp,uTime*.024)));
+      col += uRain * vec3(.27,.48,.67) * crest*(.28+.72*rim);
+      wisps += uRain * .52 * crest;
+    }
 
+    col *= 1.-.65*uDaylight.w;
+    col += wisps*(uDaylight.x*vec3(.56,.28,.23) + uDaylight.y*vec3(.63,.8,.96)
+      + uDaylight.z*vec3(.85,.29,.075));
     float alpha = wisps * envelope * uOpacity;
     if (alpha < 0.004) discard;
     gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.46));
@@ -146,6 +164,8 @@ export function createChinaDragonLayer(
   camera: THREE.PerspectiveCamera,
   renderer: THREE.WebGLRenderer,
   onPearlActive: (active: boolean) => void,
+  seasons: THREE.Vector4,
+  air: MapAtmosphere,
 ): ChinaDragonLayerHandle {
   const group = new THREE.Group();
   group.name = "china-crimson-loong-and-clouds";
@@ -166,6 +186,11 @@ export function createChinaDragonLayer(
       vertexShader: CLOUD_SEA_VERTEX,
       fragmentShader: CLOUD_SEA_FRAGMENT,
       uniforms: {
+        uSeasons: { value: seasons },
+        uDaylight: { value: air.light },
+        uDrift: { value: air.drift },
+        uRain: { value: 0 },
+        uCloudBias: air.cloudBias,
         uTime: { value: 0 },
         uOpacity: { value: def.opacity },
       },
@@ -208,7 +233,9 @@ export function createChinaDragonLayer(
     if (dragonWrapper.parent !== parent) parent.add(dragonWrapper);
     const view = flight?.world.camera ?? camera;
     dragonWrapper.worldToLocal(view.getWorldPosition(viewer));
-    const intent: DragonIntent & { flight?: typeof localFlight; tour?: DragonTourPose } = pearl.update(instance, time);
+    const intent: Parameters<CrimsonLoongInstance["update"]>[4] = pearl.update(instance, time);
+    intent.wind = flight ? undefined : air.wind;
+    intent.seasons = flight ? undefined : seasons;
     if (flight) {
       dragonWrapper.worldToLocal(localFlight.position.copy(flight.position));
       localFlight.heading = flight.heading;
@@ -276,6 +303,7 @@ export function createChinaDragonLayer(
 
     for (const layer of cloudLayers) {
       layer.mat.uniforms.uTime.value = timeSec;
+      layer.mat.uniforms.uRain.value = air.particles.y;
     }
 
     if (dragon) {

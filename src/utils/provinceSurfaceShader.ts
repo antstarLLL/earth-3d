@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { seasonalTerrain } from "./mapSeasons";
 import type { ChinaProjection } from "@/utils/geoProjection";
 import type { ProjectedBoundsXY } from "@/utils/geojsonMask";
 import { calculateTerrainHeight } from "@/utils/terrainHeightFunction";
@@ -117,6 +118,7 @@ const TOP_VERTEX = /* glsl */ `
 `;
 
 const TOP_FRAGMENT = /* glsl */ `
+  ${seasonalTerrain}
   uniform sampler2D uTopoMap;
   uniform vec2 uBoundsMin;
   uniform vec2 uBoundsSize;
@@ -204,6 +206,7 @@ const TOP_FRAGMENT = /* glsl */ `
     vec3 landscape = pow(mineralLandscapeColor(elev, slope), vec3(2.2));
     vec3 regionLin = uRegionTint * 0.70;
     vec3 pigment = mix(landscape, regionLin * (0.56 + elev * 0.24), 0.32);
+    pigment = seasonalColor(pigment, elev, slope, vLocalXY);
 
     // Tactile porcelain / mineral silk micro-grain
     float grain = (hash12(floor(vLocalXY * 140.0)) - 0.5) * 0.015;
@@ -252,6 +255,8 @@ const TOP_FRAGMENT = /* glsl */ `
       vec3 gildedVisited = mix(col, goldLin * refinedShade * 0.95, 0.36);
       col = mix(smokedObsidian, gildedVisited, uVisited);
     }
+
+    col = lightSurface(col, vLocalXY);
 
     // Restrained hover & selection liquid-gold shimmer
     float sweepWave = exp(-pow(fract((vLocalXY.x * 0.38 - vLocalXY.y * 0.24) - uTime * 0.42) - 0.5, 2.0) * 28.0);
@@ -357,6 +362,7 @@ export function createProvinceTopShaderMaterial(params: {
     vertexShader: TOP_VERTEX,
     fragmentShader: TOP_FRAGMENT,
     uniforms: {
+      uSeasons: { value: new THREE.Vector4(0,0,0,0) },
       uTopoMap: { value: params.topoMap.texture },
       uBoundsMin: { value: params.topoMap.boundsMin },
       uBoundsSize: { value: params.topoMap.boundsSize },

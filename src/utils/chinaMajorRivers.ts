@@ -120,6 +120,7 @@ const RIVER_VERTEX = /* glsl */ `
 `;
 
 const RIVER_FRAGMENT = /* glsl */ `
+  uniform vec4 uSeasons;
   uniform float uTime;
   uniform float uSpeed;
   uniform vec3 uColor;
@@ -134,8 +135,9 @@ const RIVER_FRAGMENT = /* glsl */ `
     float pulse2 = exp(-pow(fract(vT - uTime * uSpeed) - 0.5, 2.0) * 32.0);
     float endsFade = smoothstep(0.0, 0.04, vT) * (1.0 - smoothstep(0.96, 1.0, vT));
     vec3 col = mix(uColor, uAccent, clamp(pulse1 * 0.32 + pulse2 * 0.60, 0.0, 1.0)) * 0.56;
+    col = mix(col, vec3(.25,.87,1.28), uSeasons.w);
     float alpha = (0.24 + pulse1 * 0.18 + pulse2 * 0.34) * endsFade * uOpacity * uGroupOpacity;
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.68));
+    gl_FragColor = vec4(col, clamp(alpha * (1. + uSeasons.w), 0.0, 0.68));
   }
 `;
 
@@ -181,6 +183,7 @@ const AURA_FRAGMENT = /* glsl */ `
 export function createChinaRiversAndAura(
   projection: ChinaProjection,
   mask: GeoJsonRasterMask,
+  seasons: THREE.Vector4,
 ): ChinaRiversAndAuraHandle {
   const group = new THREE.Group();
   group.name = "china-rivers-and-aura";
@@ -206,6 +209,7 @@ export function createChinaRiversAndAura(
       vertexShader: RIVER_VERTEX,
       fragmentShader: RIVER_FRAGMENT,
       uniforms: {
+        uSeasons: { value: seasons },
         uTime: { value: 0 },
         uSpeed: { value: river.speed },
         uColor: { value: new THREE.Color(river.color) },

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import PhotoGrid from "@/components/PhotoGrid";
-import travelPhotoStore from "@/data/travelPhotoStore.json";
+import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
 import { resolveProvinceAdcodeValue } from "@/lib/provinceAdcodes";
 
 type ProvincePhotoVaultProps = {

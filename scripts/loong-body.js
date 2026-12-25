@@ -1,7 +1,7 @@
 // Rest pose: +X across the spine, +Y dorsal, -Z from the head to the tail.
 // All surfaces share one draw call. The only dynamic buffer is a row of
 // four RGBA texels (side, up, forward, centre) per spine station.
-function makeLoongBody(length, segments, radius, seed, phase, boost) {
+function makeLoongBody(length, segments, radius, seed, phase, boost, seasons) {
   const frames = new THREE.DataTexture(
     new Float32Array((segments + 1) * 16), 4, segments + 1,
     THREE.RGBAFormat, THREE.FloatType,
@@ -124,6 +124,7 @@ function makeLoongBody(length, segments, radius, seed, phase, boost) {
     shader.sh.uniforms.uSpine = { value: frames };
     shader.sh.uniforms.uBeat = phase;
     shader.sh.uniforms.uBoost = boost;
+    shader.sh.uniforms.uSeasons = seasons;
     shader.vHead(`
       uniform sampler2D uSpine;
       uniform float uTime, uBeat, uBoost;
@@ -150,7 +151,7 @@ function makeLoongBody(length, segments, radius, seed, phase, boost) {
       float phase = 2.9 * uTime + 0.23 * position.z + position.x * 0.13;
       vec2 offset = position.xy + aFinish.y * (1.0 + 0.55 * vPulse) * vec2(sin(phase), 0.65 * cos(phase * 1.2));
       vec3 transformed = station(3,i,t) + frame * vec3(offset, 0.0);`);
-    shader.fHead("centroid varying float vGold, vDetail, vPulse, vAcross;");
+    shader.fHead("uniform vec4 uSeasons; centroid varying float vGold, vDetail, vPulse, vAcross;");
     // At grazing angles a scale can cover just one MSAA sample. Centroid
     // interpolation keeps its metalness in range even on subpixel slivers.
     // Fade the engraved arcs and fin rays as they approach a pixel.
@@ -167,7 +168,13 @@ function makeLoongBody(length, segments, radius, seed, phase, boost) {
       float arc = 1.0 - smoothstep(0.023 - aa, 0.023 + aa, cut);
       float inlay = 1.0 - smoothstep(0.094 - aa, 0.094 + aa, lozenge);
       diffuseColor.rgb *= 1.0 - 0.44 * arc * lod;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.82, 0.92, 0.22), inlay * lod);`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.82, 0.92, 0.22), inlay * lod);
+      float luma = dot(diffuseColor.rgb, vec3(.3,.58,.12));
+      vec3 plate = mix(vec3(.072,.86,.62),vec3(.93,.86,.36),vGold)*uSeasons.x
+        + mix(vec3(.99,1.04,1.06),vec3(1.41,.92,.37),vGold)*uSeasons.y
+        + mix(vec3(1.14,.238,.052),vec3(1.53,.79,.094),vGold)*uSeasons.z
+        + mix(vec3(.71,1.04,1.32),vec3(.55,.85,1.35),vGold)*uSeasons.w;
+      diffuseColor.rgb = diffuseColor.rgb*(1.-dot(uSeasons,vec4(.89))) + luma*plate*.89;`);
     shader.f("#include <metalnessmap_fragment>", "float metalnessFactor = mix(0.07, 0.53, vGold);");
     shader.f("#include <roughnessmap_fragment>", "float roughnessFactor = mix(0.42, 0.29, vGold);");
     shader.f("#include <emissivemap_fragment>", `

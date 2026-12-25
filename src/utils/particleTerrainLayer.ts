@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { createAtmosphere, type MapAtmosphere } from "./mapAtmosphere";
+import { seasonalTerrain } from "./mapSeasons";
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry } from "geojson";
 import type { ChinaProjection } from "@/utils/geoProjection";
 import { calculateTerrainHeight } from "@/utils/terrainHeightFunction";
@@ -69,6 +71,7 @@ function sampleCelestialRamp(h: number): [number, number, number] {
 }
 
 const VERTEX_SHADER = /* glsl */ `
+  ${seasonalTerrain}
   attribute float aElev;
   attribute float aSize;
   attribute float aPhase;
@@ -88,7 +91,7 @@ const VERTEX_SHADER = /* glsl */ `
   varying float vDepth;
 
   void main() {
-    vColor = color;
+    vColor = lightSurface(seasonalColor(color, aElev, 0., position.xy), position.xy);
     vElev = aElev;
 
     float visualH = pow(clamp(aElev, 0.0, 1.0), uHeightExponent);
@@ -160,6 +163,8 @@ export async function createParticleTerrainLayer(
   geojson: FeatureCollection<Geometry, GeoJsonProperties>,
   projection: ChinaProjection,
   config: Partial<ParticleTerrainConfig> = {},
+  seasons = new THREE.Vector4(0,0,0,0),
+  lighting: MapAtmosphere["surface"] = createAtmosphere().surface,
 ): Promise<ParticleTerrainLayer> {
   const fullConfig: ParticleTerrainConfig = { ...DEFAULT_PARTICLE_CONFIG, ...config };
   const group = new THREE.Group();
@@ -266,6 +271,8 @@ export async function createParticleTerrainLayer(
     vertexColors: true,
     blending: THREE.NormalBlending,
     uniforms: {
+      ...lighting,
+      uSeasons: { value: seasons },
       uTime: { value: 0 },
       uBaseZ: { value: fullConfig.baseZ },
       uHeightScale: { value: fullConfig.heightScale },

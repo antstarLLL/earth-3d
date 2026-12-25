@@ -20,13 +20,17 @@ import { geoCentroid } from "d3-geo";
 import ProvincePhotoBadge from "@/components/ProvincePhotoBadge";
 import ProvinceTooltip from "@/components/ProvinceTooltip";
 import DragonFlightHud from "@/components/DragonFlightHud";
+import type { MapSeason } from "@/components/SeasonPicker";
+import { cityLights, createAtmosphere, skyLight, type MapAtmosphere, type SkySettings } from "@/utils/mapAtmosphere";
+import { createWindField } from "@/utils/windField";
+import { createSeasonWeather } from "@/utils/mapSeasons";
 import { loadFlightLandscape, type FlightLandscape } from "@/utils/flightLandscape";
 import { createDragonFlight, type DragonFlight, type FlightStatus } from "@/utils/dragonFlight";
 import TerrainExaggerationControl from "@/components/TerrainExaggerationControl";
 import TerrainSourceHint from "@/components/TerrainSourceHint";
 import ParticleTerrainControl from "@/components/ParticleTerrainControl";
 import provinceMeta from "@/data/provinceMeta.json";
-import travelPhotoStore from "@/data/travelPhotoStore.json";
+import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
 import type { AppMode, MapDisplayMode, ProvinceMeta } from "@/types/province";
 import { animateProvinceLift } from "@/utils/animationManager";
 import { createChinaProjection } from "@/utils/geoProjection";
@@ -115,6 +119,9 @@ import {
   type ProvinceParticleTotemHandle,
   type TotemDisplayMode,
 } from "@/utils/provinceParticleTotems";
+import TravelFilm from "@/components/TravelFilm";
+import { locatePhoto } from "@/utils/filmShots";
+import { createFilmPlayer, type FilmPlayback, type FilmPlayer } from "@/utils/travelFilm";
 import { createDragonTour } from "@/utils/dragonTour";
 import { LANDMARK_PROVINCES, isLandmark } from "@/utils/landmarkStops";
 import type { ProvinceTotemMeta } from "@/utils/totemSculptures";
@@ -160,12 +167,17 @@ export type ChinaMapSceneHandle = {
 
 type ChinaMapSceneProps = {
   appMode: AppMode;
+  season: MapSeason;
+  sky: SkySettings;
+  utcHourOffset: number;
   mapDisplayMode?: MapDisplayMode;
   bloomEnabled?: boolean;
   totemMode?: TotemDisplayMode;
   dragonVisible?: boolean;
   onFlightChange: (active: boolean) => void;
   scenicTourActive?: boolean;
+  filmOpen: boolean;
+  onCloseFilm: () => void;
   travelReplayActive?: boolean;
   onStopScenicTour?: () => void;
   onStopTravelReplay?: () => void;
@@ -222,16 +234,19 @@ function createLabelSprite(text: string, visited: boolean) {
   return sprite;
 }
 
-function createObsidianBackdropDome() {
+function createObsidianBackdropDome(seasons: THREE.Vector4, air: MapAtmosphere) {
   const geom = new THREE.SphereGeometry(32, 36, 28);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
+      uDaylight: { value: air.light },
+      uEvents: { value: air.events },
       uTopColor: { value: new THREE.Color("#060b18") },
       uMidColor: { value: new THREE.Color("#040711") },
       uHorizonGlow: { value: new THREE.Color("#142640") },
       uGoldAura: { value: new THREE.Color("#2e2214") },
+      uSeasons: { value: seasons },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -241,10 +256,12 @@ function createObsidianBackdropDome() {
       }
     `,
     fragmentShader: /* glsl */ `
+      ${skyLight}
       uniform vec3 uTopColor;
       uniform vec3 uMidColor;
       uniform vec3 uHorizonGlow;
       uniform vec3 uGoldAura;
+      uniform vec4 uSeasons;
       varying vec3 vDir;
       void main() {
         // Z-up sky gradient: zenith is +Z, luminous atmospheric horizon band near Z = 0
@@ -254,7 +271,14 @@ function createObsidianBackdropDome() {
         col += uHorizonGlow * horizon * 0.32;
         float warmSpot = max(0.0, dot(vDir, normalize(vec3(0.2, 0.85, 0.28))));
         col += uGoldAura * pow(warmSpot, 3.0) * 0.26;
-        gl_FragColor = vec4(col, 1.0);
+        float sky = .36 + .64 * horizon;
+        col += sky * (uSeasons.x * vec3(.038,.127,.111)
+          + uSeasons.y * vec3(.008,.062,.118)
+          + uSeasons.z * vec3(.16,.044,.011)
+          + uSeasons.w * vec3(.056,.124,.206));
+        float sunset = max(0., dot(vDir, normalize(vec3(-.45,.83,-.32))));
+        col += uSeasons.z * vec3(1.,.32,.061) * (.24*pow(sunset,9.)+.38*pow(sunset,82.));
+        gl_FragColor = vec4(illuminateSky(col, normalize(vDir)), 1.0);
       }
     `,
   });
@@ -267,12 +291,14 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
   function ChinaMapScene(
     {
       appMode,
+      season, sky, utcHourOffset,
       mapDisplayMode = "standard",
       bloomEnabled = true,
       totemMode = "all",
       dragonVisible = true,
       onFlightChange,
       scenicTourActive = false,
+      filmOpen, onCloseFilm,
       travelReplayActive = false,
       onStopScenicTour,
       onStopTravelReplay,
@@ -282,6 +308,18 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
     ref,
   ) {
     const containerRef = useRef<HTMLDivElement>(null);
+    const atmosphere = useRef(createAtmosphere());
+    const skyRef = useRef({ sky, utcHourOffset });
+    useEffect(() => { skyRef.current = { sky, utcHourOffset }; }, [sky, utcHourOffset]);
+    const seasonWeights = useRef(new THREE.Vector4(0, 0, 0, 0));
+    useEffect(() => {
+      const tween = gsap.to(seasonWeights.current, {
+        x: Number(season === "spring"), y: Number(season === "summer"),
+        z: Number(season === "autumn"), w: Number(season === "winter"),
+        duration: 1.55, ease: "sine.inOut",
+      });
+      return () => { tween.kill(); };
+    }, [season]);
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
     const composerRef = useRef<EffectComposer | null>(null);
     const bloomPassRef = useRef<UnrealBloomPass | null>(null);
@@ -304,6 +342,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
     const totemModeRef = useRef<TotemDisplayMode>(totemMode);
     const dragonVisibleRef = useRef(dragonVisible);
     const scenicTourRef = useRef(scenicTourActive);
+    const filmRef = useRef<FilmPlayer | null>(null);
     const tourRef = useRef<ReturnType<typeof createDragonTour> | null>(null);
     const travelReplayRef = useRef(travelReplayActive);
     const onStopScenicTourRef = useRef(onStopScenicTour);
@@ -314,7 +353,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
     const flightRef = useRef<DragonFlight | null>(null);
     const flightWorldRef = useRef<FlightLandscape | null>(null);
     const [preparingFlight, setPreparingFlight] = useState(false);
-    const canGuide = appMode === "china" && dragonVisible && !flightStatus && !scenicTourActive && !travelReplayActive;
+    const canGuide = !filmOpen && appMode === "china" && dragonVisible && !flightStatus && !scenicTourActive && !travelReplayActive;
     const [dropNotice, setDropNotice] = useState<string | null>(null);
     const [replayCaption, setReplayCaption] = useState<string | null>(null);
     const activeHeroProvinceRef = useRef<string | null>(null);
@@ -429,7 +468,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
 
     const getVaultInfo = useCallback((provinceName: string) => {
       const storeEntry =
-        travelPhotoStore[provinceName as keyof typeof travelPhotoStore];
+        travelPhotoStore[provinceName];
       if (!storeEntry) {
         return {
           visited: false,
@@ -702,6 +741,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       });
 
       terrainMeshRef.current = terrainResult;
+      Object.assign(terrainResult.material.uniforms, atmosphere.current.surface);
+      terrainResult.material.uniforms.uSeasons.value = seasonWeights.current;
       terrainGroup.add(terrainResult.mesh);
       mapGroup.add(terrainGroup);
 
@@ -803,6 +844,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         geojson,
         projection,
         particleConfigRef.current,
+        seasonWeights.current,
+        atmosphere.current.surface,
       );
       if (!isParticleActiveRef.current || mapDisplayModeRef.current !== "particle") {
         layer.dispose();
@@ -1254,7 +1297,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         }
       }
       if (appModeRef.current !== "china" || !dragonVisibleRef.current ||
-          scenicTourRef.current || travelReplayRef.current) return;
+          filmRef.current || scenicTourRef.current || travelReplayRef.current) return;
       interactionEnabledRef.current = false;
       dragonLayerRef.current?.pearl.setEnabled(false);
       setTooltip(null);
@@ -1365,6 +1408,9 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         container.clientHeight || 700,
       );
       projectionRef.current = projection;
+      const lights = atmosphere.current.surface.uCityLights;
+      lights.value?.dispose();
+      lights.value = cityLights(projection);
       geoJsonFeaturesRef.current = geojson.features as ProvinceFeature[];
 
       const mapGroup = chinaMapGroupRef.current;
@@ -1461,6 +1507,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         for (const mesh of bundle.meshes) {
           const mats = mesh.material as THREE.ShaderMaterial[];
           if (mats[0]?.isShaderMaterial) {
+            Object.assign(mats[0].uniforms, atmosphere.current.surface);
+            mats[0].uniforms.uSeasons.value = seasonWeights.current;
             provinceTopShadersRef.current.push(mats[0]);
           }
         }
@@ -1568,7 +1616,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       glowLineMaterial.dispose();
 
       // Accent layers: Shimmering major Chinese rivers + coastal bathymetry, GPU comet flylines, outline chase, Footprint pillars, and 3D Particle Totems
-      const riversAndAura = createChinaRiversAndAura(projection, chinaMask);
+      const riversAndAura = createChinaRiversAndAura(projection, chinaMask, seasonWeights.current);
       const flylayer = createFlylineLayer();
       const chaseLayer = createOutlineChaseLayer();
       const footprintLayer = createFootprintBeaconLayer();
@@ -1865,8 +1913,11 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       controlsRef.current = controls;
 
       // Obsidian nebula sky dome
-      const backdropDome = createObsidianBackdropDome();
-      scene.add(backdropDome);
+      const air = atmosphere.current;
+      const backdropDome = createObsidianBackdropDome(seasonWeights.current, air);
+      const weather = createSeasonWeather(air.particles, air.wind, air.measuredWind);
+      const windField = createWindField();
+      scene.add(backdropDome, weather);
 
       // Studio three-point celestial lighting (restrained luxury museum contrast)
       const ambient = new THREE.AmbientLight(0xdce8ff, 0.36);
@@ -1889,7 +1940,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
 
       // 3D Imperial Jade & Gold Chinese Dragon + drifting ink-jade sea of clouds encircling China
       let dragonTime = 0;
-      const dragonLayer = createChinaDragonLayer(camera, renderer, setPearlActive);
+      const dragonLayer = createChinaDragonLayer(camera, renderer, setPearlActive, seasonWeights.current, air);
       dragonLayer.setVisible(dragonVisibleRef.current);
       dragonLayerRef.current = dragonLayer;
       scene.add(dragonLayer.group);
@@ -1912,7 +1963,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         const layer = totemLayerRef.current;
         if (!layer) return;
         const idle = !hoveredProvinceRef.current && !selectedProvinceRef.current &&
-          !scenicTourRef.current && !travelReplayRef.current;
+          !filmRef.current && !scenicTourRef.current && !travelReplayRef.current;
         const automatic = idle && !flying && interactionEnabledRef.current &&
           appModeRef.current === "china" && totemModeRef.current === "all";
         let next: string | null = null;
@@ -1938,7 +1989,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         const province = focus ? provinceMap.get(focus) : null;
         const lift = isTerrainActiveRef.current || isParticleActiveRef.current
           ? .48 : (province?.group.position.z ?? 0);
-        layer.update(time, !!visiting, scenicTourRef.current, lift);
+        layer.update(time, !!visiting, scenicTourRef.current || !!filmRef.current, lift);
       }
 
       const render = () => {
@@ -1953,12 +2004,14 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         const timeSec = now * 0.001;
 
         const flight = flightRef.current;
-        if (flight?.paused) {
+        const film = filmRef.current;
+        if (flight?.paused || film?.paused) {
           rafRef.current = requestAnimationFrame(render);
           return;
         }
-        const tour = !flight ? tourRef.current?.(dt) : undefined;
-        if (!flight) controls.update();
+        const tour = film ? film.advance(dt) : !flight ? tourRef.current?.(dt) : undefined;
+        if (film) camera.lookAt(controls.target);
+        else if (!flight) controls.update();
         const pose = flight?.update(dt);
         if (flight && pose === null) {
           flight.dispose();
@@ -1977,6 +2030,18 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           return;
         }
         stage.update(timeSec);
+        air.update(dt, skyRef.current.utcHourOffset, skyRef.current.sky, seasonWeights.current);
+        if (rootGroup.visible && projectionRef.current) {
+          if (!windField.mesh.parent) rootGroup.add(windField.mesh);
+          windField.update(skyRef.current.sky.live, projectionRef.current, timeSec);
+        }
+        const { x: dawn, y: day, z: dusk, w: night } = air.light;
+        keyLight.position.set(5.5 + 2.5*dawn - 13.5*dusk, -4.5, 9 - 5.6*(dawn + dusk));
+        keyLight.intensity = 1.05 + .34*day - .6*night;
+        keyLight.color.setRGB(1, .871 - .34*dawn - .45*dusk, .658 - .28*dawn - .46*dusk + .34*night);
+        ambient.intensity = .36 + .15*day - .16*night;
+        weather.visible = air.particles.lengthSq() > .00001;
+        weather.material.uniforms.uTime.value = timeSec;
 
         if (isTerrainActiveRef.current && terrainMeshRef.current) {
           terrainMeshRef.current.update(timeSec);
@@ -1999,12 +2064,13 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
             topShaders[i].uniforms.uTime.value = timeSec;
           }
         }
-        if (!flight && appModeRef.current === "china" && now - lastBadgeUpdateAtRef.current > 90) {
+        if (!film && !flight && appModeRef.current === "china" && now - lastBadgeUpdateAtRef.current > 90) {
           refreshBadgePositions();
           lastBadgeUpdateAtRef.current = now;
         }
 
         composer.render();
+        film?.draw();
         rafRef.current = requestAnimationFrame(render);
       };
 
@@ -2026,7 +2092,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       startRender();
 
       const resizeObserver = new ResizeObserver(() => {
-        if (!container) return;
+        if (!container || filmRef.current) return;
         const rw = Math.max(container.clientWidth, 1);
         const rh = Math.max(container.clientHeight, 1);
         renderer.setSize(rw, rh);
@@ -2073,6 +2139,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         dragonLayerRef.current?.dispose();
         topoDataMapRef.current?.dispose();
         chinaMaskRef.current?.dispose();
+        air.surface.uCityLights.value?.dispose();
         stage.dispose();
         studioEnv.dispose();
         terrainMeshRef.current?.dispose();
@@ -2174,6 +2241,56 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         name => anchors.get(name)!.clone(), updateProvinceSelected, start);
       return () => { tourRef.current = null; };
     }, [appMode, scenicTourActive, syncHeroTotem, updateProvinceSelected]);
+
+    // Borrow the live map for the film. The dialog owns input while the map
+    // renders at the output aspect, independently of viewport size and DPR.
+    const connectFilm = useCallback((playback: FilmPlayback) => {
+      const camera = cameraRef.current!, controls = controlsRef.current!;
+      const renderer = rendererRef.current!, composer = composerRef.current!;
+      const container = containerRef.current!;
+      const position = camera.position.clone(), target = controls.target.clone();
+      const selection = selectedProvinceRef.current, previousMode = totemModeRef.current;
+      const enabled = controls.enabled;
+      gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(controls.target);
+      controls.enabled = false;
+      updateProvinceHover(null);
+      totemModeRef.current = "focus";
+      syncTotemLayerMode();
+      const head = target.clone().add(new THREE.Vector3(-1, 1, 1));
+      const direction = new THREE.Vector3(1, 0, 0);
+      dragonLayerRef.current?.getHeadPosition(head, direction);
+      const resize = (w: number, h: number) => {
+        renderer.setSize(w, h, false);
+        composer.setSize(w, h);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      };
+      const ratio = renderer.getPixelRatio();
+      resize(playback.canvas.width / ratio, playback.canvas.height / ratio);
+      const player = createFilmPlayer(playback, {
+        camera, target: controls.target, head, direction, source: renderer.domElement,
+        home: DEFAULT_CAMERA_POS, centre: DEFAULT_CAMERA_TARGET,
+        anchor: name => chinaMapGroupRef.current.localToWorld(provinceMapRef.current.get(name)!.anchorLocal.clone()),
+        select: name => {
+          updateProvinceSelected(name);
+          flylineLayerRef.current?.clear();
+        },
+      });
+      filmRef.current = player;
+      return { player, dispose() {
+        filmRef.current = null;
+        if (rendererRef.current !== renderer) return;
+        resize(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
+        controls.enabled = enabled;
+        camera.position.copy(position);
+        controls.target.copy(target);
+        controls.update();
+        totemModeRef.current = previousMode;
+        syncTotemLayerMode();
+        updateProvinceSelected(selection);
+      }};
+    }, [syncTotemLayerMode, updateProvinceHover, updateProvinceSelected]);
 
     // Chronological Travel Replay ("足迹电影回放"): flies smoothly across visited provinces in date order
     useEffect(() => {
@@ -2426,6 +2543,10 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           visibility: appMode === "globe" ? "hidden" : "visible",
         }}
       >
+        {filmOpen && appMode === "china" && (
+          <TravelFilm connect={connectFilm} onClose={onCloseFilm}
+            locate={(lng, lat) => locatePhoto(geoJsonFeaturesRef.current, lng, lat)} />
+        )}
         {flightStatus && <DragonFlightHud status={flightStatus} controller={flightRef} />}
         {canGuide && (
           <div className="dragon-actions">
