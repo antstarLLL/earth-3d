@@ -20,73 +20,8 @@
   z-index: 2;
 }
 
-/* Dragon control lives over the canvas, below the drawers and travel UI. */
-.dragon-actions {
-  position: absolute;
-  z-index: 8;
-  bottom: 1.4rem;
-  right: 1.5rem;
-  display: flex;
-  gap: 0.65rem;
-}
-
-.dragon-guide {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.6rem 1.12rem;
-  border-radius: 2rem;
-  border: 1px solid #e8c68266;
-  background: linear-gradient(115deg, #0d2530ed, #08111fe8);
-  box-shadow: 0 4px 22px #02071266;
-  font-family: var(--font-title), serif;
-  font-size: 0.83rem;
-  letter-spacing: 0.16em;
-  color: #f3dfb3;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: box-shadow .3s, border-color .3s, color .3s;
-}
-
-.dragon-guide__pearl {
-  width: 0.95rem;
-  height: 0.95rem;
-  border: 1px solid #f2d49b;
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 26%, #fff, #76f6d6 14%, #168487 45%, #0b464f 64%, #71ebcb 90%);
-  box-shadow: 0 0 10px #57edd986;
-}
-
-.dragon-guide:is(:hover, :focus-visible, [aria-pressed="true"]) {
-  border-color: #84e7dcbf;
-  box-shadow: 0 0 23px #41cfbd38, inset 0 0 15px #41cfbd17;
-  color: #ccfcf2;
-}
-
-.dragon-actions ~ .particle-terrain-control {
-  bottom: 4.8rem;
-}
-
-@media (max-width: 1024px) {
-  .dragon-actions { right: 1rem; bottom: 1rem; }
-}
-
-@media (max-width: 740px) {
-  .dragon-actions { bottom: 3.8rem; }
-  .dragon-actions ~ .particle-terrain-control { bottom: 7rem; }
-  .globe-stage:has(.dragon-actions) .totem-caption { bottom: 7rem; }
-}
-
-.dragon-launch {
-  padding-block: 0.5rem;
-  background: linear-gradient(115deg, #392b1dec, #171b21f5);
-  border-color: #e8c682a6;
-}
-
-.dragon-launch svg { filter: drop-shadow(0 0 5px #f7bd5699); }
-
 .flight {
-  --gold: #f9dba2;
+  --gold: #bce4fc;
   --jade: #95ebd4;
   --panel: linear-gradient(110deg, #081a24ed, #0b101de6);
   position: absolute;
@@ -94,7 +29,7 @@
   z-index: 8;
   pointer-events: none;
   background: linear-gradient(#061426dc, #08152970 9%, transparent 23%, transparent 78%, #020811d8);
-  font-family: var(--font-title), serif;
+  font-family: var(--font-body), sans-serif;
   color: var(--gold);
   letter-spacing: 0.14em;
 }
@@ -106,10 +41,10 @@
   gap: 0.5rem;
   font: inherit;
   letter-spacing: 0.09em;
-  color: #e8e1d2;
+  color: #f1f5f8;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 30px;
+  border-radius: 7px;
   padding: 0.56rem 1.12rem;
   pointer-events: auto;
   cursor: pointer;
@@ -118,7 +53,7 @@
 
 .flight button:disabled { opacity: 0.6; cursor: default; }
 .flight button:hover, .flight button:focus-visible { color: var(--jade); background: #7be5dc15; }
-.flight button[aria-pressed="true"] { color: var(--gold); border-color: #dfbd7e99; background: #e9c17b20; }
+.flight button[aria-pressed="true"] { color: var(--gold); border-color: #b5e5fc99; background: #b5e5fc20; }
 .flight .flight__boost[aria-pressed="true"] { color: var(--jade); border-color: #70cfbd99; background: #70cfbd1c; }
 .flight svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
 
@@ -126,7 +61,7 @@
   position: absolute;
   top: 2.3rem;
   left: 2.6rem;
-  border-left: 2px solid #edc580;
+  border-left: 2px solid #a8def6;
   padding-left: 1rem;
   text-shadow: 0 2px 8px #030812;
 }
@@ -143,7 +78,7 @@
 }
 .flight__tools button, .flight__height button {
   background: var(--panel);
-  border-color: #ebd2a251;
+  border-color: #b3dff851;
 }
 .flight kbd { color: var(--gold); border: 1px solid #e5c99055; border-radius: 4px; font: 11px monospace; padding: 2px 4px; }
 
@@ -195,7 +130,7 @@
 .flight__route li[aria-current]::before {
   background: var(--gold);
   box-shadow: 0 0 12px #ffc455;
-  outline: 1px solid #f9dba294;
+  outline: 1px solid #bce4fc94;
   outline-offset: 3px;
 }
 
@@ -226,12 +161,12 @@
   align-items: center;
   padding: 0.34rem;
   background: var(--panel);
-  border: 1px solid #ebd2a265;
-  border-radius: 40px;
+  border: 1px solid #b3dff865;
+  border-radius: 9px;
   box-shadow: 0 4px 28px #01061188;
   font-size: 0.89rem;
 }
-.flight__controls span { width: 1px; height: 1.2rem; background: #ebd2a250; margin-inline: 0.3rem; }
+.flight__controls span { width: 1px; height: 1.2rem; background: #b3dff850; margin-inline: 0.3rem; }
 .flight__dock p { margin: 0.8rem 0 0; color: #d0d9de; font: 0.73rem/1.6 sans-serif; letter-spacing: 0.08em; }
 .china-map-wrap:has(.flight) canvas { cursor: crosshair !important; }
 
@@ -269,96 +204,24 @@
   .flight__controls button { padding-inline: .44rem; }
 }
 
-.map-seasons {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  gap: 2px;
-  border-radius: 2rem;
-  background: var(--glass-bg);
-  border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(14px);
-  pointer-events: auto;
-}
-.map-seasons button, .map-seasons select {
-  border-radius: 2rem;
-  border: 1px solid transparent;
-  background: transparent;
-  font: 600 .78rem var(--font-title), serif;
-  padding: .28rem .52rem;
-  display: inline-flex;
-  align-items: center;
-  gap: .3rem;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.map-seasons button:hover { background: #ffffff0d; }
-.map-seasons button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, currentColor 48%, transparent);
-  background: color-mix(in srgb, currentColor 14%, transparent);
-}
-.map-seasons select { display: none; color: var(--gold-bright); }
-.map-seasons option { background: #081522; }
-@media (max-width: 1280px) {
-  .map-seasons button { padding-inline: .4rem; }
-  .map-seasons svg { display: none; }
-}
-@media (max-width: 1110px) {
-  .map-seasons button { display: none; }
-  .map-seasons select { display: block; padding-inline: .2rem; }
-}
-@media (max-width: 700px) {
-  /* Leave room for the map title when the controls wrap below the mode picker. */
-  .hud-topbar:has(.map-seasons) .map-camera-tools {
-    max-width: max(85px, calc(100vw - 254px));
-  }
-}
-@media (max-width: 430px) {
-  .china-mode-header { width: min(215px, calc(100vw - 123px)); }
-  .hud-topbar:has(.map-seasons) { gap: .4rem; padding-inline: .65rem; }
-  .hud-nav-cluster:has(.map-seasons) { gap: .3rem; }
-  .hud-pill-btn:has(+ .map-seasons) { padding-inline: .52rem; white-space: nowrap; }
-  .hud-topbar:has(.map-seasons) .map-display-mode-toggle__btn {
-    padding-inline: clamp(.25rem, 5vw - .7rem, .65rem);
-  }
-}
-
-.map-sky { display: flex; }
-.map-sky section {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 10px);
-  right: 1.5rem;
-  width: min(305px, calc(100vw - 2rem));
-  max-height: calc(100dvh - 180px);
-  overflow-y: auto;
-  padding: 16px;
-  border: 1px solid #ccb37655;
-  border-radius: 16px;
-  color: #ebdfc6;
-  background: linear-gradient(145deg,#112831f7,#080e1af5 65%);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 16px 48px #0006;
-  font-size: 13px;
-}
 .map-sky :is(header, section div, footer) { display: flex; align-items: center; gap: 5px; }
-.map-sky strong { font: 600 17px var(--font-title),serif; letter-spacing: .12em; }
+.map-sky strong { font: 600 17px var(--font-body),sans-serif; letter-spacing: .12em; }
 .map-sky small { color: #80d8cf; margin-left: 5px; }
 .map-sky section button {
   flex: 1; color: #cbdbe6; border-radius: 8px; font-size: 12px; padding: 6px 4px;
   background: #ffffff06; border: 1px solid #97cbdf26;
 }
 .map-sky section button:hover { border-color: #ebd19f99; }
-.map-sky section button[aria-pressed=true] { background: #edb8571c; color: #ffdc97; border-color: #edc88185; }
+.map-sky section button[aria-pressed=true] { background: #94d6ff1c; color: #b5e5fc; border-color: #b5e5fc85; }
 .map-sky h4, .map-sky-time { color: #a3b4c4; margin: 13px 0 6px; font-size: 12px; }
-.map-sky time { font: 16px var(--font-mono),monospace; color: #fee6af; }
-.map-sky input { accent-color: #e8c682; vertical-align: middle; cursor: pointer; }
+.map-sky time { font: 16px var(--font-mono),monospace; color: #c9ebff; }
+.map-sky input { accent-color: #a8def6; vertical-align: middle; cursor: pointer; }
 .map-sky input[type=range] { width: 100%; margin: 5px 0 12px; }
 .map-sky footer { border-top: 1px solid #ffffff18; padding-top: 12px; margin-top: 16px; gap: 15px; }
 .map-sky :is(footer,header,.map-sky-time) button { flex: none; margin-left: auto; padding: 5px 8px; }
 .map-sky header button { font-size: 19px; padding: 0 8px; }
 .map-sky .sky-modes { margin-top: 14px; }
-.map-sky .sky-location { margin: 14px 0; gap: 12px; color: #fee6af; font-size: 16px; }
+.map-sky .sky-location { margin: 14px 0; gap: 12px; color: #c9ebff; font-size: 16px; }
 .map-sky select {
   flex: 1; min-width: 0; color: #e8edf2; background: #142732;
   border: 1px solid #97cbdf44; border-radius: 8px; padding: 5px; font-size: 14px;
@@ -370,6 +233,3 @@
 .map-sky .sky-source { justify-content: space-between; }
 .map-sky .sky-source button { flex: none; padding: 5px 8px; }
 .map-sky a { color: #80d8cf; text-decoration: underline; text-underline-offset: 2px; }
-@media (max-width: 700px) {
-  .map-sky section { top: 60px; right: 1rem; max-height: calc(100dvh - 80px); }
-}

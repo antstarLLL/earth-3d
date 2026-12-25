@@ -77,6 +77,7 @@ export type GlobeSceneHandle = {
   exitChinaMode: () => Promise<void>;
   flyToCountry: (countryKey: string, options?: { altitude?: number; durationMs?: number }) => void;
   selectCountryByKey: (countryKey: string) => void;
+  zoom: (scale: number) => void;
   resetOrbit: () => void;
 };
 
@@ -298,6 +299,13 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
     setDimensions({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
+
+  useEffect(() => {
+    const camera = globeRef.current?.camera();
+    if (!(camera instanceof THREE.PerspectiveCamera) || !dimensions.h) return;
+    camera.zoom = Math.min(1, dimensions.w / dimensions.h * 1.12);
+    camera.updateProjectionMatrix();
+  }, [dimensions]);
 
   const getCountryKey = useCallback((d: object) => {
     const poly = d as GlobePolygon;
@@ -654,6 +662,12 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
       flyToCountry,
       selectCountryByKey,
       resetOrbit,
+      zoom: scale => {
+        const globe = globeRef.current;
+        if (!globe) return;
+        const { lat, lng, altitude } = globe.pointOfView();
+        globe.pointOfView({ lat, lng, altitude: Math.max(.35, Math.min(3.6, (altitude + 1) * scale - 1)) }, 240);
+      },
     }),
     [enterChinaMode, exitChinaMode, flyToCountry, resetOrbit, selectCountryByKey],
   );

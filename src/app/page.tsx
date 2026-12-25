@@ -2,10 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import ActionHint from "@/components/ActionHint";
-import BottomActionHint from "@/components/BottomActionHint";
 import type { ChinaMapSceneHandle } from "@/components/ChinaMapScene";
-import ChinaModeHeader from "@/components/ChinaModeHeader";
 import CityPhotoVault from "@/components/CityPhotoVault";
 import CountryInfoCard from "@/components/CountryInfoCard";
 import type {
@@ -13,7 +10,6 @@ import type {
   GlobeTelemetry,
   SearchableCountry,
 } from "@/components/GlobeScene";
-import MapBreadcrumb from "@/components/MapBreadcrumb";
 import MapDisplayModeToggle from "@/components/MapDisplayModeToggle";
 import SkyControls from "@/components/SkyControls";
 import { originalSky } from "@/utils/mapAtmosphere";
@@ -34,7 +30,13 @@ import type { ProvinceTotemMeta } from "@/utils/totemSculptures";
 import { isLandmark } from "@/utils/landmarkStops";
 import { resolveProvinceAdcodeValue } from "@/lib/provinceAdcodes";
 import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
-import { downloadTravelFootprintPoster } from "@/utils/posterGenerator";
+
+import AtlasIcon from "@/components/AtlasIcon";
+import { Fireflies, MountainPrint, SearchContours, SummitMark } from "@/components/AtlasOrnaments";
+import TravelSidebar, { exportPoster, photoCount, visitCount } from "@/components/TravelSidebar";
+
+const panelTitles = { menu: "旅行与探索", layers: "图层", settings: "场景设置", sky: "昼夜与气象" };
+type Panel = keyof typeof panelTitles;
 
 const GlobeScene = dynamic(() => import("@/components/GlobeScene"), { ssr: false });
 const ChinaMapScene = dynamic(() => import("@/components/ChinaMapScene"), { ssr: false });
@@ -63,7 +65,9 @@ export default function Home() {
   const [lightingMode, setLightingMode] = useState<GlobeLightingMode>("cinematic");
   const [autoRotate, setAutoRotate] = useState(true);
   const [bloomEnabled, setBloomEnabled] = useState(true);
-  const [totemMode, setTotemMode] = useState<TotemDisplayMode>("all");
+  const [totemMode, setTotemMode] = useState<TotemDisplayMode>("focus");
+  const [journal, setJournal] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [dragonVisible, setDragonVisible] = useState(true);
   const [season, setSeason] = useState<MapSeason>("original");
   const [flying, setFlying] = useState(false);
@@ -107,7 +111,11 @@ export default function Home() {
 
   const enterChinaMode = useCallback(async () => {
     if (appMode !== "globe") return;
+    setSelectedCountry(null);
+    setSelectedCountryInfo(null);
     setTransition(CHINA_ENTRY);
+    setPanel(null);
+    setJournal(false);
     setAppMode("transition");
     const approach = globeRef.current?.enterChinaMode() ?? Promise.resolve();
     const entry = chinaMapRef.current?.enterChinaMode(approach, () => setRevealingChina(true));
@@ -125,6 +133,8 @@ export default function Home() {
       await provinceMapRef.current?.exitProvinceMode();
     }
     setTransition({ label: "返回寰宇星图", dragon: false });
+    setPanel(null);
+    setJournal(false);
     setAppMode("transition");
     await Promise.all([
       chinaMapRef.current?.exitChinaMode(),
@@ -154,6 +164,8 @@ export default function Home() {
       setSelectedCity(null);
       setSelectedCityName(null);
       setCityPhotoVaultVisible(false);
+      setPanel(null);
+      setJournal(false);
       setAppMode("transition");
       try {
         const provinceScene = await new Promise<ProvinceCityMapSceneHandle>(
@@ -192,6 +204,8 @@ export default function Home() {
   const exitProvinceCityMap = useCallback(async () => {
     if (appMode !== "province") return;
     setTransition({ label: "返回中国版图", dragon: false });
+    setPanel(null);
+    setJournal(false);
     setAppMode("transition");
     await provinceMapRef.current?.exitProvinceCityMap();
     setSelectedCity(null);
@@ -213,10 +227,25 @@ export default function Home() {
     [enterChinaMode],
   );
 
+  useEffect(() => {
+    if (!panel) return;
+    const dismiss = (e: PointerEvent) => {
+      if (!(e.target as Element).closest(".atlas-pop,[data-panel]")) setPanel(null);
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [panel]);
+
   // Global keyboard shortcuts: 1-4 display modes, R reset camera, Escape step back
   useEffect(() => {
     if (flying || filmOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector(".photo-modal")) return;
+      if (event.key === "Escape") {
+        if (panel) { setPanel(null); return; }
+        if (journal) { setJournal(false); return; }
+        if (travelReplayActive) { setTravelReplayActive(false); return; }
+      }
       const activeTag = document.activeElement?.tagName;
       if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
         return;
@@ -270,6 +299,9 @@ export default function Home() {
     exitProvinceCityMap,
     flying,
     filmOpen,
+    panel,
+    journal,
+    travelReplayActive,
     handleMapDisplayModeChange,
     scenicTourActive,
     selectedCountryInfo,
@@ -279,18 +311,69 @@ export default function Home() {
   const enteringChina = appMode === "transition" && transition.dragon;
   const showGlobeHud = appMode === "globe" || enteringChina;
   const isMapMode = !flying && (appMode === "china" || appMode === "province");
+  const mapRef = appMode === "china" ? chinaMapRef : provinceMapRef;
+  const playing = scenicTourActive || travelReplayActive;
+  const showJournal = journal && !flying && !filmOpen && appMode !== "transition";
+
+  function stopPlayback() {
+    setScenicTourActive(false);
+    setTravelReplayActive(false);
+  }
+
+  function resetView() {
+    if (showGlobeHud) globeRef.current?.resetOrbit();
+    else mapRef.current?.resetCamera();
+  }
+
+  function zoom(scale: number) {
+    if (showGlobeHud) globeRef.current?.zoom(scale);
+    else mapRef.current?.zoom(scale);
+  }
+
+  function togglePanel(name: Panel) {
+    setPanel(prev => prev === name || (prev === "sky" && name === "settings") ? null : name);
+  }
+
+  function toggleJournal() {
+    setPanel(null);
+    setJournal(prev => !prev);
+  }
+
+  // The journal is available in all three scenes. Finish any camera transfer
+  // before asking the national scene to focus a stop or start playback.
+  async function openInChina(action: "film" | "replay" | "tour" | { province: string }) {
+    setPanel(null);
+    setJournal(false);
+    stopPlayback();
+    if (appMode === "globe") await enterChinaMode();
+    else if (appMode === "province") await exitProvinceCityMap();
+    if (action === "film") setFilmOpen(true);
+    else if (action === "replay" || action === "tour") {
+      setSelectedProvince(null);
+      setSelectedProvinceName(null);
+      setSelectedProvinceAdcode(null);
+      if (action === "replay") setTravelReplayActive(true);
+      else {
+        if (totemMode === "off") setTotemMode("all");
+        setScenicTourActive(true);
+      }
+    } else {
+      chinaMapRef.current?.selectProvinceByName(action.province);
+    }
+  }
 
   return (
     <div className={`globe-page ${showGlobeHud ? "globe-page--globe" : "globe-page--map"}`}>
       <div className="globe-page__atmosphere" aria-hidden="true" />
-      <div className="globe-page__grain" aria-hidden="true" />
+      {showJournal && <TravelSidebar selected={selectedProvinceName}
+        onClose={() => setJournal(false)} onVisit={province => void openInChina({ province })}
+        onFilm={() => void openInChina("film")} onReplay={() => void openInChina("replay")} />}
 
       <div
         className="globe-stage"
         inert={enteringChina}
         data-china-entry={enteringChina ? (revealingChina ? "reveal" : "approach") : undefined}
       >
-        <div className="globe-stage__frame" aria-hidden="true" />
 
         {/* 3D WebGL Scenes */}
         {appMode !== "province" && (
@@ -320,7 +403,11 @@ export default function Home() {
           season={season}
           sky={sky}
           utcHourOffset={utcHourOffset}
-          onFlightChange={setFlying}
+          onFlightChange={active => {
+            setFlying(active);
+            setJournal(false);
+            setPanel(null);
+          }}
           scenicTourActive={scenicTourActive}
           travelReplayActive={travelReplayActive}
           filmOpen={filmOpen}
@@ -329,6 +416,7 @@ export default function Home() {
           onStopTravelReplay={() => setTravelReplayActive(false)}
           onActiveTotemChange={setActiveTotem}
           onSelectProvince={(province) => {
+            if (province) setJournal(false);
             setSelectedProvince(province);
             setSelectedProvinceName(province?.name ?? null);
             if (province?.name) {
@@ -364,284 +452,131 @@ export default function Home() {
 
         <TransitionVeil active={appMode === "transition"} {...transition} />
 
-        {/* TOP BAR HUD — cleanly partitioned into Left / Center / Right with ZERO overlap */}
-        {!flying && <header className="hud-topbar">
-          <div className="hud-topbar__left">
-            {showGlobeHud ? (
-              <div className="globe-brand">
-                <p className="globe-brand__mark">✦ TIANSHU · CELESTIAL ATLAS ✦</p>
-                <h1 className="globe-page__title">天枢</h1>
-                <p className="globe-page__subtitle">寰宇星图 · 立体山河与城市影像志</p>
-              </div>
-            ) : (
-              <div className="hud-nav-cluster">
-                {appMode === "province" && (
-                  <button
-                    type="button"
-                    className="hud-pill-btn hud-pill-btn--primary"
-                    disabled={appMode !== "province"}
-                    onClick={exitProvinceCityMap}
-                  >
-                    <span aria-hidden="true">←</span>
-                    <span>返回中国</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="hud-pill-btn"
-                  disabled={appMode === "transition"}
-                  onClick={exitChinaMode}
-                >
-                  <span aria-hidden="true">←</span>
-                  <span>返回全球</span>
+        {!flying && !filmOpen && (isMapMode || showGlobeHud) && (
+          <div className="atlas-ui">
+            <header className="atlas-bar">
+              <div className="atlas-search">
+                <button aria-label="主菜单" title="主菜单" data-panel="menu"
+                  aria-expanded={panel === "menu"} onClick={() => togglePanel("menu")}>
+                  <AtlasIcon name="menu" />
                 </button>
-                {appMode === "china" && <SeasonPicker value={season} onChange={setSeason} />}
-              </div>
-            )}
-          </div>
-
-          <div className="hud-topbar__center">
-            {showGlobeHud && (
-              <QuickJumpBar
-                appMode="globe"
-                countries={searchableCountries}
-                onSelectCountryKey={(key) => globeRef.current?.selectCountryByKey(key)}
-                onSelectProvinceName={(name) => chinaMapRef.current?.selectProvinceByName(name)}
-                onEnterChina={enterChinaMode}
-              />
-            )}
-            {isMapMode && (
-              <div className="hud-center-stack">
-                <MapBreadcrumb
-                  appMode={appMode}
-                  provinceName={currentProvinceName}
-                  onBackChina={exitProvinceCityMap}
-                />
-                {appMode === "china" && (
-                  <QuickJumpBar
-                    appMode={appMode}
-                    countries={searchableCountries}
-                    onSelectCountryKey={(key) => globeRef.current?.selectCountryByKey(key)}
-                    onSelectProvinceName={(name) =>
-                      chinaMapRef.current?.selectProvinceByName(name)
-                    }
-                    onEnterChina={enterChinaMode}
-                  />
+                <SearchContours />
+                {appMode === "province" ? (
+                  <button className="atlas-up" onClick={exitProvinceCityMap}>
+                    <AtlasIcon name="back" />中国　/　{currentProvinceName}
+                  </button>
+                ) : (
+                  <QuickJumpBar key={showGlobeHud ? "globe" : "china"}
+                    appMode={showGlobeHud ? "globe" : "china"} countries={searchableCountries}
+                    onSelectCountryKey={key => globeRef.current?.selectCountryByKey(key)}
+                    onSelectProvinceName={name => void openInChina({ province: name })}
+                    onEnterChina={enterChinaMode} />
                 )}
               </div>
-            )}
-          </div>
-
-          <div className="hud-topbar__right">
-            {showGlobeHud ? (
-              <div className="orbital-dock">
-                <div className="orbital-telemetry" aria-label="实时轨道坐标">
-                  <span className="orbital-telemetry__dot" />
-                  <span>{formatLat(telemetry.lat)}</span>
-                  <span className="orbital-telemetry__sep">·</span>
-                  <span>{formatLng(telemetry.lng)}</span>
-                  <span className="orbital-telemetry__sep">·</span>
-                  <span>ALT {telemetry.altitude.toFixed(2)}</span>
-                </div>
-                <div className="orbital-actions">
-                  <button
-                    type="button"
-                    className={`hud-icon-btn ${lightingMode === "cinematic" ? "is-active" : ""}`}
-                    onClick={() =>
-                      setLightingMode((m) => (m === "cinematic" ? "daylight" : "cinematic"))
-                    }
-                    title="切换昼夜晨昏 / 全景日光"
-                  >
-                    {lightingMode === "cinematic" ? "☾ 晨昏" : "☀ 日光"}
-                  </button>
-                  <button
-                    type="button"
-                    className={`hud-icon-btn ${showOceanCurrents ? "is-active" : ""}`}
-                    onClick={() => setShowOceanCurrents((v) => !v)}
-                    title="显示 / 隐藏全球洋流循环"
-                  >
-                    ≈ 洋流
-                  </button>
-                  <button
-                    type="button"
-                    className={`hud-icon-btn ${autoRotate ? "is-active" : ""}`}
-                    onClick={() => setAutoRotate((v) => !v)}
-                    title="暂停 / 开启自转"
-                  >
-                    {autoRotate ? "⟳ 自转" : "⏸ 静止"}
-                  </button>
-                  <button
-                    type="button"
-                    className="hud-icon-btn"
-                    onClick={() => globeRef.current?.resetOrbit()}
-                    title="重置地球视角 (R)"
-                  >
-                    ⌖ 归位
-                  </button>
-                </div>
+              {appMode !== "province" &&
+                <nav aria-label="当前位置" className="atlas-crumb">
+                  {showGlobeHud ? "地球" : <>
+                    <button onClick={exitChinaMode} aria-label="返回地球">地球</button>
+                    <AtlasIcon name="next" /><span>中国</span>
+                  </>}
+                </nav>}
+              <div className="atlas-actions">
+                <button aria-expanded={journal} aria-label="我的足迹" title="我的足迹" onClick={toggleJournal}>
+                  <AtlasIcon name="route" /><span>我的足迹</span>
+                </button>
+                <button aria-label="回忆电影" title="回忆电影" onClick={() => void openInChina("film")}>
+                  <AtlasIcon name="film" /><span>回忆电影</span>
+                </button>
+                <button aria-label="场景设置" title="场景设置" data-panel="settings"
+                  aria-expanded={panel === "settings" || panel === "sky"} onClick={() => togglePanel("settings")}>
+                  <AtlasIcon name="settings" />
+                </button>
               </div>
-            ) : isMapMode ? (
-              <div className="map-controls-dock">
-                <MapDisplayModeToggle
-                  currentMode={mapDisplayMode}
-                  onModeChange={handleMapDisplayModeChange}
-                  visible={isMapMode}
-                />
-                <div className="map-camera-tools">
-                  {appMode === "china" && (
-                    <>
-                      <SkyControls value={sky} offset={utcHourOffset} onChange={setSky} onOffset={setUtcHourOffset}
-                        province={selectedProvinceName} />
-                      <button
-                        type="button"
-                        className={`hud-icon-btn ${totemMode !== "off" ? "is-active" : ""}`}
-                        onClick={() =>
-                          setTotemMode((m) =>
-                            m === "all" ? "focus" : m === "focus" ? "off" : "all",
-                          )
-                        }
-                        title="切换 3D 粒子风物星雕（全览 / 聚焦 / 关闭）"
-                      >
-                        {totemMode === "all"
-                          ? "❖ 全览星雕"
-                          : totemMode === "focus"
-                            ? "❖ 聚焦星雕"
-                            : "❖ 星雕关"}
-                      </button>
-                      <button
-                        type="button"
-                        className={`hud-icon-btn ${dragonVisible ? "is-active" : ""}`}
-                        onClick={() => setDragonVisible((v) => !v)}
-                        title="显示 / 隐藏 鎏金白龙与云海背景"
-                      >
-                        龙 游龙
-                      </button>
-                      <button
-                        type="button"
-                        className={`hud-icon-btn ${travelReplayActive ? "is-touring" : ""}`}
-                        onClick={() => {
-                          setScenicTourActive(false);
-                          setTravelReplayActive((prev) => !prev);
-                        }}
-                        title="按时间顺序自动飞行回放你的旅行足迹"
-                      >
-                        {travelReplayActive ? "⏸ 停止回放" : "▶ 足迹回放"}
-                      </button>
-                      <button
-                        type="button"
-                        className="hud-icon-btn"
-                        onClick={() => {
-                          setTravelReplayActive(false);
-                          setScenicTourActive(false);
-                          setFilmOpen(true);
-                        }}
-                        title="编辑旅行回忆电影，预览并导出视频"
-                      >
-                        ▷ 回忆电影
-                      </button>
-                      <button
-                        type="button"
-                        className="hud-icon-btn"
-                        onClick={() => {
-                          const stops = Object.entries(travelPhotoStore)
-                            .filter(([, v]) => (v as { visited?: boolean }).visited)
-                            .map(([provinceName, v]) => {
-                              const entry = v as {
-                                lastVisit?: string | null;
-                                photoCount?: number;
-                                cityCount?: number;
-                              };
-                              return {
-                                provinceName,
-                                lastVisit: entry.lastVisit ?? null,
-                                photoCount: entry.photoCount ?? 0,
-                                cityCount: entry.cityCount ?? 0,
-                              };
-                            })
-                            .sort((a, b) =>
-                              (a.lastVisit ?? "0000").localeCompare(b.lastVisit ?? "0000"),
-                            );
-                          const total = stops.reduce((sum, s) => sum + s.photoCount, 0);
-                          downloadTravelFootprintPoster(stops, total);
-                        }}
-                        title="导出个人山河足迹海报 PNG"
-                      >
-                        ↓ 海报
-                      </button>
-                      <button
-                        type="button"
-                        className={`hud-icon-btn ${scenicTourActive ? "is-touring" : ""}`}
-                        onClick={() => {
-                          setTravelReplayActive(false);
-                          if (totemMode === "off") setTotemMode("all");
-                          setScenicTourActive((prev) => {
-                            const next = !prev;
-                            if (next) {
-                              setSelectedProvince(null);
-                              setSelectedProvinceName(null);
-                              setSelectedProvinceAdcode(null);
-                            }
-                            return next;
-                          });
-                        }}
-                        title="自动巡礼全国 34 景，可先选省从当地出发"
-                      >
-                        {scenicTourActive ? "⏸ 停止巡礼" : "✦ 星雕巡礼"}
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    className="hud-icon-btn"
-                    onClick={() =>
-                      appMode === "china"
-                        ? chinaMapRef.current?.toggleTiltView()
-                        : provinceMapRef.current?.toggleTiltView()
-                    }
-                    title="切换视角（45° 立体沙盘 / 30° 低空电影 / 俯视全览）"
-                  >
-                    ◫ 视角
+            </header>
+            {!playing && <nav className="atlas-rail" aria-label="地图工具">
+              {isMapMode && <>
+                <button aria-label="图层" title="图层" data-panel="layers"
+                  aria-expanded={panel === "layers"} onClick={() => togglePanel("layers")}><AtlasIcon name="layer" /></button>
+                <button aria-label="切换视角" title="切换视角" onClick={() => mapRef.current?.toggleTiltView()}>
+                  <AtlasIcon name="compass" />
+                </button>
+              </>}
+              <button aria-label="归位" title="归位 (R)" onClick={resetView}><AtlasIcon name="target" /></button>
+              <button aria-label="放大" title="放大" onClick={() => zoom(.8)}><AtlasIcon name="plus" /></button>
+              <button aria-label="缩小" title="缩小" onClick={() => zoom(1.25)}><AtlasIcon name="minus" /></button>
+            </nav>}
+            {panel && <aside className={`atlas-pop atlas-pop--${panel}`} aria-label={panelTitles[panel]}>
+              {panel === "sky" ? (
+                <SkyControls value={sky} offset={utcHourOffset} onChange={setSky} onOffset={setUtcHourOffset}
+                  province={selectedProvinceName} onClose={() => setPanel(null)} />
+              ) : <>
+                <header>{panelTitles[panel]}
+                  <button aria-label="关闭面板" onClick={() => setPanel(null)}><AtlasIcon name="x" /></button>
+                </header>
+                {panel === "menu" && <>
+                  {isMapMode && <button onClick={exitChinaMode}><AtlasIcon name="world" />返回地球</button>}
+                  <button onClick={toggleJournal}><AtlasIcon name="album" />我的足迹</button>
+                  <button onClick={() => void openInChina("replay")} disabled={!visitCount}><AtlasIcon name="play" />足迹回放</button>
+                  <button onClick={() => void openInChina("film")}><AtlasIcon name="film" />回忆电影</button>
+                  <button onClick={exportPoster} disabled={!visitCount}><AtlasIcon name="download" />导出足迹海报</button>
+                  <button onClick={() => void openInChina("tour")} title="自动巡礼全国 34 景，可先选省从当地出发">
+                    <AtlasIcon name="compass" />星雕巡礼
                   </button>
-                  <button
-                    type="button"
-                    className="hud-icon-btn"
-                    onClick={() => {
-                      setScenicTourActive(false);
-                      if (appMode === "china") chinaMapRef.current?.resetCamera();
-                      else provinceMapRef.current?.resetCamera();
-                    }}
-                    title="重置相机 (R)"
-                  >
-                    ⌖ 归位
-                  </button>
-                  <button
-                    type="button"
-                    className={`hud-icon-btn ${bloomEnabled ? "is-active" : ""}`}
-                    onClick={() => setBloomEnabled((v) => !v)}
-                    title="开关 HDR 泛光特效"
-                  >
-                    ✦ 辉光
-                  </button>
-                </div>
-              </div>
-            ) : null}
+                  <p>{showGlobeHud ? "拖动地球旋转，滚轮缩放。选择国家可查看资料。" :
+                    "拖动旋转，右键平移，滚轮缩放。按 1 至 4 切换图层，按 R 归位。"}</p>
+                </>}
+                {panel === "layers" && <>
+                  <MapDisplayModeToggle currentMode={mapDisplayMode} visible={isMapMode}
+                    onModeChange={mode => { handleMapDisplayModeChange(mode); setPanel(null); }} />
+                  {appMode === "china" && <>
+                    <label>地标
+                      <select value={totemMode} onChange={e => setTotemMode(e.target.value as TotemDisplayMode)}>
+                        <option value="focus">聚焦星雕</option><option value="all">全览星雕</option><option value="off">关闭星雕</option>
+                      </select>
+                    </label>
+                    <label>游龙与云海<input type="checkbox" checked={dragonVisible} onChange={e => setDragonVisible(e.target.checked)} /></label>
+                  </>}
+                </>}
+                {panel === "settings" && (showGlobeHud ? <>
+                  <label>晨昏光照<input type="checkbox" checked={lightingMode === "cinematic"}
+                    onChange={e => setLightingMode(e.target.checked ? "cinematic" : "daylight")} /></label>
+                  <label>洋流<input type="checkbox" checked={showOceanCurrents} onChange={e => setShowOceanCurrents(e.target.checked)} /></label>
+                  <label>自动旋转<input type="checkbox" checked={autoRotate} onChange={e => setAutoRotate(e.target.checked)} /></label>
+                  <label>时间偏移　{utcHourOffset} h
+                    <input type="range" min="-12" max="12" step=".5" value={utcHourOffset} onChange={e => {
+                      setUtcHourOffset(Number(e.target.value));
+                      setSky(prev => ({ ...prev, solar: true, live: undefined }));
+                    }} />
+                  </label>
+                  {utcHourOffset !== 0 && <button onClick={() => setUtcHourOffset(0)}>恢复当前时间</button>}
+                  <p>视点　{formatLat(telemetry.lat)}　{formatLng(telemetry.lng)}　高度 {telemetry.altitude.toFixed(2)}</p>
+                </> : <>
+                  {appMode === "china" && <>
+                    <SeasonPicker value={season} onChange={setSeason} />
+                    <button onClick={() => setPanel("sky")} title="昼夜与气象">昼夜与气象<AtlasIcon name="next" /></button>
+                  </>}
+                  <label>辉光<input type="checkbox" checked={bloomEnabled} onChange={e => setBloomEnabled(e.target.checked)} /></label>
+                  {!playing && <button onClick={() => setPanel("layers")}>地图图层<AtlasIcon name="next" /></button>}
+                </>)}
+              </>}
+            </aside>}
+            <div className="atlas-brand">
+              <SummitMark /><strong>天枢</strong><span>{visitCount} 省　·　{photoCount} 张照片</span>
+              <Fireflies />
+            </div>
+            {showGlobeHud && <button className="enter-china-cta" onClick={enterChinaMode}>
+              进入中国<AtlasIcon name="right" /><MountainPrint /><Fireflies />
+            </button>}
+            {playing && <button className="atlas-stop" onClick={stopPlayback}>
+              <AtlasIcon name="stop" />{scenicTourActive ? "停止巡礼" : "停止回放"}
+            </button>}
           </div>
-        </header>}
+        )}
 
-        {/* Context Cards & Legends */}
-        <ChinaModeHeader
-          visible={isMapMode}
-          appMode={appMode}
-          mapDisplayMode={mapDisplayMode}
-          provinceName={currentProvinceName}
-        />
-
-        <TerrainLegend visible={mapDisplayMode === "terrain" && isMapMode} />
-
-        {/* Holographic 3D Particle Sculpture Caption Plaque */}
-        {!flying && appMode === "china" && activeTotem && totemMode !== "off" && (
+        <TerrainLegend visible={mapDisplayMode === "terrain" && isMapMode && !filmOpen} />
+        {!flying && !filmOpen && appMode === "china" && !travelReplayActive && activeTotem && totemMode !== "off" && (
           <div
-            key={activeTotem.provinceName}
+            key={`caption-${activeTotem.provinceName}`}
             className={`totem-caption ${mapDisplayMode === "terrain" ? "totem-caption--raised" : ""}`}
             aria-live="polite"
           >
@@ -654,7 +589,7 @@ export default function Home() {
             />
             <div className="totem-caption__text">
               <div className="totem-caption__eyebrow">
-                <span>{isLandmark(activeTotem.provinceName) ? "一省一景" : "3D PARTICLE SCULPTURE"}</span>
+                <span>{isLandmark(activeTotem.provinceName) ? "一省一景" : "地标"}</span>
                 {scenicTourActive && <span className="totem-caption__tour-tag">星雕巡礼中</span>}
               </div>
               <div className="totem-caption__headline">
@@ -665,65 +600,6 @@ export default function Home() {
             </div>
           </div>
         )}
-
-        {/* Bottom Hints (never collide with TerrainLegend) */}
-        {showGlobeHud && (
-          <div
-            style={{
-              position: "fixed",
-              left: 28,
-              bottom: 26,
-              zIndex: 30,
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              padding: "8px 14px",
-              borderRadius: 999,
-              border: "1px solid rgba(232,198,130,0.22)",
-              background: "rgba(8,13,26,0.72)",
-              backdropFilter: "blur(12px)",
-              fontSize: 12,
-              color: "#e8d6ad",
-            }}
-            className="utc-control"
-            aria-label="UTC 昼夜时间滑块"
-          >
-            <span>UTC {utcHourOffset === 0 ? "实时" : `${utcHourOffset > 0 ? "+" : ""}${utcHourOffset}h`}</span>
-            <input
-              type="range"
-              min={-12}
-              max={12}
-              step={0.5}
-              value={utcHourOffset}
-              onChange={e => {
-                setUtcHourOffset(Number(e.target.value));
-                setSky(prev => ({ ...prev, solar: true, live: undefined }));
-              }}
-              style={{ width: 108, accentColor: "#e8c682", cursor: "pointer" }}
-            />
-            {utcHourOffset !== 0 && (
-              <button
-                type="button"
-                onClick={() => setUtcHourOffset(0)}
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "#68d4e8",
-                  cursor: "pointer",
-                  fontSize: 11,
-                  padding: 0,
-                }}
-              >
-                重置
-              </button>
-            )}
-          </div>
-        )}
-        {showGlobeHud && <ActionHint onEnterChina={enterChinaMode} />}
-        <BottomActionHint
-          visible={isMapMode && mapDisplayMode !== "terrain"}
-          isProvince={appMode === "province"}
-        />
 
         {/* Right Info / Photo Vault Drawers */}
         <CountryInfoCard
@@ -736,8 +612,9 @@ export default function Home() {
         />
 
         <ProvincePhotoVault
+          key={`vault-${selectedProvinceName}`}
           provinceName={selectedProvinceName}
-          visible={!flying && appMode === "china" && !!selectedProvince && !cityPhotoVaultVisible}
+          visible={!flying && !filmOpen && appMode === "china" && !!selectedProvince && !cityPhotoVaultVisible}
           onEnterProvinceMap={enterProvinceCityMap}
           onClose={() => {
             setSelectedProvince(null);
@@ -749,7 +626,7 @@ export default function Home() {
         />
 
         <CityPhotoVault
-          key={selectedCityName ?? "city-vault"}
+          key={`city-${selectedCityName}`}
           visible={appMode === "province" && cityPhotoVaultVisible}
           provinceName={currentProvinceName}
           cityName={selectedCityName}

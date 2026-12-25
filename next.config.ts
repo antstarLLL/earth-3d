@@ -4,6 +4,7 @@ import path from "node:path";
 const projectRoot = path.resolve(process.cwd());
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   turbopack: {
     root: projectRoot,
   },

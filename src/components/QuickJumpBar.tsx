@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppMode } from "@/types/province";
 import type { SearchableCountry } from "@/components/GlobeScene";
+import AtlasIcon from "./AtlasIcon";
 import provinceMeta from "@/data/provinceMeta.json";
 import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
 
@@ -15,7 +16,7 @@ type QuickJumpBarProps = {
 };
 
 const FEATURED_COUNTRIES = [
-  { key: "CN", label: "中国 · 3D版图", highlight: true },
+  { key: "CN", label: "中国", highlight: true },
   { key: "JP", label: "日本" },
   { key: "FR", label: "法国" },
   { key: "IS", label: "冰岛" },
@@ -121,14 +122,14 @@ export default function QuickJumpBar({
     >
       <div className={`quick-jump__bar ${open ? "is-open" : ""}`}>
         <span className="quick-jump__icon" aria-hidden="true">
-          ⌕
+          <AtlasIcon name="search" />
         </span>
         <input
           ref={inputRef}
           type="text"
           className="quick-jump__input"
           value={query}
-          placeholder={appMode === "globe" ? "检索全球国家或直达中国版图…" : "定位省份 / 省会…"}
+          placeholder={appMode === "globe" ? "搜索国家或地区" : "搜索省份或省会"}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -194,7 +195,7 @@ export default function QuickJumpBar({
                       <em>{c.nameEn}</em>
                     </span>
                     <span className="quick-jump__item-tag">
-                      {c.isoA2 === "CN" ? "进入 3D 沙盘 →" : c.region}
+                      {c.isoA2 === "CN" ? "进入中国" : c.region}
                     </span>
                   </button>
                 ))
@@ -218,7 +219,7 @@ export default function QuickJumpBar({
                     <em>{p.capital} · {p.region}</em>
                   </span>
                   <span className={`quick-jump__item-tag ${p.visited ? "is-visited" : ""}`}>
-                    {p.visited ? `${p.photoCount} 帧足迹` : "前往定位"}
+                    {p.visited ? `${p.photoCount} 张照片` : "前往定位"}
                   </span>
                 </button>
               ))

@@ -63,11 +63,11 @@ export default function CityPhotoVault({
     <aside className="city-vault">
       <header className="city-vault__head">
         <div>
-          <p className="city-vault__eyebrow">CITY PHOTO VAULT</p>
+          <p className="city-vault__eyebrow">城市影像</p>
           <h3>{cityName}</h3>
           <p className="city-vault__sub">{provinceName ?? "中国"}</p>
           <span className={`city-vault__status ${visited ? "is-active" : "is-empty"}`}>
-            {visited ? "ACTIVE" : "EMPTY"}
+            {visited ? "去过" : "暂无足迹"}
           </span>
         </div>
         <button type="button" className="city-vault__close" onClick={onClose}>
@@ -80,7 +80,7 @@ export default function CityPhotoVault({
           className="city-vault__import-btn"
           onClick={() => fileInputRef.current?.click()}
         >
-          导入本地图片
+          预览本机照片
         </button>
         <input
           ref={fileInputRef}
@@ -93,15 +93,15 @@ export default function CityPhotoVault({
       </div>
       <section className="city-vault__stats">
         <div>
-          <span>Photos</span>
+          <span>照片</span>
           <strong>{Math.max(photoCount ?? 0, mergedPhotos.length)}</strong>
         </div>
         <div>
-          <span>Last Visit</span>
+          <span>最近到访</span>
           <strong>{lastVisit ?? "--"}</strong>
         </div>
         <div>
-          <span>Locations</span>
+          <span>地点</span>
           <strong>{hasPhotos ? new Set(mergedPhotos.map((photo) => photo.location)).size : 0}</strong>
         </div>
       </section>
@@ -110,7 +110,7 @@ export default function CityPhotoVault({
       ) : (
         <div className="city-vault__empty">
           <p>这里还没有照片记录</p>
-          <p>下次旅行后可以把照片存入这个城市仓库</p>
+          <p>本次预览仅在当前页面有效</p>
         </div>
       )}
     </aside>

@@ -20,6 +20,7 @@ import { geoCentroid } from "d3-geo";
 import ProvincePhotoBadge from "@/components/ProvincePhotoBadge";
 import ProvinceTooltip from "@/components/ProvinceTooltip";
 import DragonFlightHud from "@/components/DragonFlightHud";
+import { Fireflies, MountainPrint } from "@/components/AtlasOrnaments";
 import type { MapSeason } from "@/components/SeasonPicker";
 import { cityLights, createAtmosphere, skyLight, type MapAtmosphere, type SkySettings } from "@/utils/mapAtmosphere";
 import { createWindField } from "@/utils/windField";
@@ -159,6 +160,7 @@ export type ChinaMapSceneHandle = {
   updateProvinceSelected: (provinceName: string | null) => void;
   bindProvinceInfoCard: (provinceName: string | null) => void;
   setMapDisplayMode: (mode: MapDisplayMode) => void;
+  zoom: (scale: number) => void;
   resetCamera: () => void;
   toggleTiltView: () => void;
   selectProvinceByName: (provinceName: string) => void;
@@ -187,6 +189,8 @@ type ChinaMapSceneProps = {
 
 // True Z-up 2.5D camera presets (target = (-0.32, 0.04, 0.14)):
 // Default = exact 45° diorama angle (dy = -5.15, dz = +5.15) so 3D particle totems & mountains stand tall!
+// Give the route and the long east-west extent room in a narrow viewport.
+const mapZoom = (aspect: number) => THREE.MathUtils.clamp(aspect / 1.55, .33, 1);
 const DEFAULT_CAMERA_TARGET = new THREE.Vector3(-0.32, 0.04, 0.14);
 const DEFAULT_CAMERA_POS = new THREE.Vector3(-0.32, -5.11, 5.29);
 const LOW_CINEMATIC_CAMERA_POS = new THREE.Vector3(-0.18, -5.75, 3.25);
@@ -1816,6 +1820,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         bindProvinceInfoCard,
         setMapDisplayMode,
         resetCamera,
+        zoom: scale => controlsRef.current?.dollyIn(scale),
         toggleTiltView,
         selectProvinceByName,
         dismissPearl: () => dragonLayerRef.current?.pearl.dismiss() ?? false,
@@ -2099,6 +2104,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         composer.setSize(rw, rh);
         bloomPass.resolution.set(rw, rh);
         camera.aspect = rw / rh;
+        camera.zoom = mapZoom(camera.aspect);
         camera.updateProjectionMatrix();
         const flightCamera = flightWorldRef.current?.camera;
         if (flightCamera) {
@@ -2114,6 +2120,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         resizeObserver.disconnect();
         document.removeEventListener("visibilitychange", handleVisibilityChange);
         cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
         startRenderRef.current = () => undefined;
         flightRef.current?.dispose();
         flightRef.current = null;
@@ -2267,6 +2274,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         camera.updateProjectionMatrix();
       };
       const ratio = renderer.getPixelRatio();
+      camera.zoom = 1;
       resize(playback.canvas.width / ratio, playback.canvas.height / ratio);
       const player = createFilmPlayer(playback, {
         camera, target: controls.target, head, direction, source: renderer.domElement,
@@ -2281,6 +2289,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       return { player, dispose() {
         filmRef.current = null;
         if (rendererRef.current !== renderer) return;
+        camera.zoom = mapZoom(container.clientWidth / Math.max(container.clientHeight, 1));
         resize(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
         controls.enabled = enabled;
         camera.position.copy(position);
@@ -2555,6 +2564,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
                 <path d="M2 16 12 3l10 13-10-4zM6 19l6-2.5 6 2.5M12 3v9" />
               </svg>
               {preparingFlight ? "载入实景…" : "御龙飞行"}
+              <MountainPrint /><Fireflies />
             </button>
             <button
               type="button"
@@ -2569,27 +2579,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           </div>
         )}
         {(dropNotice || (travelReplayActive && replayCaption)) && (
-          <div
-            style={{
-              position: "fixed",
-              left: "50%",
-              bottom: 78,
-              transform: "translateX(-50%)",
-              zIndex: 48,
-              padding: "8px 18px",
-              borderRadius: 999,
-              border: "1px solid rgba(232,198,130,0.45)",
-              background: "rgba(7,12,24,0.82)",
-              backdropFilter: "blur(12px)",
-              color: "#f7e5be",
-              fontSize: 13,
-              letterSpacing: "0.04em",
-              pointerEvents: "none",
-              boxShadow: "0 10px 30px rgba(0,0,0,0.45)",
-            }}
-          >
-            ✦ {dropNotice ?? replayCaption}
-          </div>
+          <div className="atlas-caption" role="status">{dropNotice ?? replayCaption}</div>
         )}
         <ProvinceTooltip
           visible={!!tooltip && appMode === "china" && !scenicTourActive}

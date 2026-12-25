@@ -192,7 +192,7 @@ export function getScenicArtworkUrl(title: string, location: string, date?: stri
     <rect x="0" y="186" width="360" height="54" fill="url(#water)"/>
     ${buildMotifSvg(palette.motif, palette.accent)}
     <rect x="10" y="10" width="340" height="220" rx="6" fill="none" stroke="${palette.accent}" stroke-opacity="0.22" stroke-width="0.9"/>
-    <text x="20" y="30" fill="${palette.accent}" font-family="serif" font-size="9" letter-spacing="2.4" opacity="0.85">TIANSHU ARCHIVE</text>
+    <text x="20" y="30" fill="${palette.accent}" font-family="serif" font-size="9" letter-spacing="2.4" opacity="0.85">示意插画</text>
     <text x="340" y="30" text-anchor="end" fill="#fff5e6" font-family="monospace" font-size="9" opacity="0.62">${safeDate}</text>
     <text x="20" y="218" fill="#fff7ea" font-family="sans-serif" font-size="11.5" font-weight="600" opacity="0.9">${safeTitle}</text>
     <text x="340" y="218" text-anchor="end" fill="${palette.accent}" font-family="sans-serif" font-size="9.5" opacity="0.78">${safeLocation}</text>

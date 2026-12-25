@@ -12,13 +12,12 @@ type MapDisplayModeToggleProps = {
 const MODE_OPTIONS: {
   mode: MapDisplayMode;
   label: string;
-  code: string;
   keyHint: string;
 }[] = [
-  { mode: "standard", label: "玉雕沙盘", code: "STD", keyHint: "1" },
-  { mode: "terrain", label: "立体浮雕", code: "DEM", keyHint: "2" },
-  { mode: "particle", label: "星尘粒子", code: "PTC", keyHint: "3" },
-  { mode: "photo", label: "足迹光柱", code: "LOG", keyHint: "4" },
+  { mode: "standard", label: "标准地图", keyHint: "1" },
+  { mode: "terrain", label: "立体地形", keyHint: "2" },
+  { mode: "particle", label: "粒子地图", keyHint: "3" },
+  { mode: "photo", label: "旅行足迹", keyHint: "4" },
 ];
 
 export default function MapDisplayModeToggle({
@@ -40,7 +39,7 @@ export default function MapDisplayModeToggle({
   return (
     <div className="map-display-mode-toggle" role="tablist" aria-label="地图展示模式">
       <div className="map-display-mode-toggle__group">
-        {MODE_OPTIONS.map(({ mode, label, code, keyHint }) => {
+        {MODE_OPTIONS.map(({ mode, label, keyHint }) => {
           const active = currentMode === mode;
           return (
             <button
@@ -55,7 +54,7 @@ export default function MapDisplayModeToggle({
               onClick={() => handleClick(mode)}
               title={`切换到${label} (快捷键 ${keyHint})`}
             >
-              <span className="map-display-mode-toggle__icon">{code}</span>
+              <span className="map-display-mode-toggle__icon">{keyHint}</span>
               <span className="map-display-mode-toggle__label">{label}</span>
             </button>
           );

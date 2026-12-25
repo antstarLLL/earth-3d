@@ -23,7 +23,6 @@ import type {
   MultiPolygon,
   Polygon,
 } from "geojson";
-import { geoCentroid } from "d3-geo";
 import CityPhotoBadge from "@/components/CityPhotoBadge";
 import CityTooltip from "@/components/CityTooltip";
 import type { VaultPhoto } from "@/components/PhotoPreviewModal";
@@ -32,7 +31,7 @@ import TerrainSourceHint from "@/components/TerrainSourceHint";
 import ParticleTerrainControl from "@/components/ParticleTerrainControl";
 import { travelArchive as travelPhotoStore } from "@/lib/travelArchive";
 import { animateProvinceLift } from "@/utils/animationManager";
-import { createChinaProjection } from "@/utils/geoProjection";
+import { createChinaProjection, lngLatToXY } from "@/utils/geoProjection";
 import { createChinaMapMaterials } from "@/utils/materialFactory";
 import { createProvinceMeshes } from "@/utils/createProvinceMesh";
 import { animateGroupVisibility, setGroupOpacity } from "@/utils/transitionManager";
@@ -128,6 +127,7 @@ export type ProvinceMapSceneHandle = {
   loadProvinceCityGeoJSON: (adcode: string) => Promise<FeatureCollection<Geometry, GeoJsonProperties>>;
   hideCityPhotoVault: () => void;
   setMapDisplayMode: (mode: MapDisplayMode) => void;
+  zoom: (scale: number) => void;
   resetCamera: () => void;
   toggleTiltView: () => void;
 };
@@ -1046,13 +1046,15 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
           );
           if (!bundle.meshes.length) continue;
 
-          const centroid = geoCentroid(
-            feature as Feature<Geometry, GeoJsonProperties>,
-          ) as [number, number];
-          const point = projection(centroid);
+          // The boundary files use a different ring winding from d3's spherical
+          // centroid. Project their supplied centre or use the local mesh bounds.
+          const center = feature.properties?.centroid ?? feature.properties?.center;
+          const point = Array.isArray(center) && Number.isFinite(center[0]) && Number.isFinite(center[1])
+            ? lngLatToXY(projection, center[0], center[1]) : null;
           const anchorLocal = point
-            ? new THREE.Vector3(point[0] / 100, -(point[1] / 100), depth + 0.04)
-            : new THREE.Vector3(0, 0, depth + 0.04);
+            ? new THREE.Vector3(point[0], point[1], 0)
+            : new THREE.Box3().setFromObject(bundle.group).getCenter(new THREE.Vector3());
+          anchorLocal.z = depth + .04;
 
           createdEntries.push({
             cityName,
@@ -1148,15 +1150,11 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
         footprintLayerRef.current = footprintLayer;
         mapGroup.add(footprintLayer.group);
 
-        // Apply fit scale & exact recentering
+        // Fit the land itself. Labels and decorative beacons should not move the camera.
+        const center = rawBox.getCenter(new THREE.Vector3());
         mapGroup.scale.set(scale, scale, 1.05);
-        mapGroup.position.set(0, 0, 0.14);
+        mapGroup.position.set(-center.x * scale, -center.y * scale, .14);
         mapGroup.updateMatrixWorld(true);
-        const scaledBox = new THREE.Box3().setFromObject(mapGroup);
-        const scaledCenter = new THREE.Vector3();
-        scaledBox.getCenter(scaledCenter);
-        mapGroup.position.x -= scaledCenter.x;
-        mapGroup.position.y -= scaledCenter.y;
         mapGroup.renderOrder = 40;
 
         topMaterial.dispose();
@@ -1258,6 +1256,7 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
         hideCityPhotoVault,
         setMapDisplayMode,
         resetCamera,
+        zoom: scale => controlsRef.current?.dollyIn(scale),
         toggleTiltView,
       }),
       [
@@ -1432,6 +1431,7 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
         composer.setSize(rw, rh);
         bloomPass.resolution.set(rw, rh);
         camera.aspect = rw / rh;
+        camera.zoom = Math.min(1, camera.aspect * .9);
         camera.updateProjectionMatrix();
         refreshBadges();
       });
@@ -1441,6 +1441,8 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
         resizeObserver.disconnect();
         document.removeEventListener("visibilitychange", handleVisibilityChange);
         cancelAnimationFrame(rafRef.current);
+        // A remount needs a fresh frame even when cleanup cancelled the first one.
+        rafRef.current = 0;
         startRenderRef.current = () => undefined;
         controls.dispose();
         scene.traverse((object) => gsap.killTweensOf(object));

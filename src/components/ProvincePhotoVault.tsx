@@ -113,10 +113,10 @@ export default function ProvincePhotoVault({
     <aside className="province-vault">
       <header className="province-vault__head">
         <div>
-          <p className="province-vault__eyebrow">PHOTO VAULT</p>
+          <p className="province-vault__eyebrow">旅行记录</p>
           <h3>{provinceName}</h3>
           <span className={`province-vault__status ${provinceData?.visited ? "is-active" : "is-empty"}`}>
-            {provinceData?.visited ? "ACTIVE" : "EMPTY"}
+            {provinceData?.visited ? "去过" : "暂无足迹"}
           </span>
         </div>
         <button type="button" className="province-vault__close" onClick={onClose}>
@@ -135,15 +135,15 @@ export default function ProvincePhotoVault({
               })
             }
           >
-            进入省地图
+            查看城市地图
           </button>
         </div>
       ) : null}
 
       <section className="province-vault__stats">
-        <div><span>Photos</span><strong>{provinceData?.photoCount ?? 0}</strong></div>
-        <div><span>Cities</span><strong>{provinceData?.cityCount ?? 0}</strong></div>
-        <div><span>Last Visit</span><strong>{provinceData?.lastVisit ?? "--"}</strong></div>
+        <div><span>照片</span><strong>{provinceData?.photoCount ?? 0}</strong></div>
+        <div><span>城市</span><strong>{provinceData?.cityCount ?? 0}</strong></div>
+        <div><span>最近到访</span><strong>{provinceData?.lastVisit ?? "--"}</strong></div>
       </section>
 
       {provinceData?.visited ? (

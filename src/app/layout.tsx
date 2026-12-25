@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "@/styles/globe-ui.css";
 import "@/styles/china-mode.css";
+import "@/styles/atlas.css";
 
 export const metadata: Metadata = {
-  title: "天枢 · TIANSHU — 寰宇星图与立体山河沙盘",
-  description: "沉浸式 WebGL 三维地球、立体山河浮雕、星尘粒子地形与城市旅行影像星图",
+  title: "天枢 · 我的旅行地图",
+  description: "在三维地球和中国地图上查看旅行足迹、照片与回忆电影。",
 };
 
 export default function RootLayout({

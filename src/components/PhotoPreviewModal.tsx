@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { getScenicArtworkUrl } from "@/utils/photoArtwork";
 
 export type VaultPhoto = {
@@ -68,8 +69,8 @@ export default function PhotoPreviewModal({
   const showFlight = !!originRect && !!transitionSeed;
   const fallbackSrc = getScenicArtworkUrl(photo.title, photo.location, photo.date);
 
-  return (
-    <div className="photo-modal" onClick={onClose}>
+  return createPortal(
+    <div role="dialog" aria-label="照片预览" className="photo-modal" onClick={onClose}>
       {showFlight && flightStyle ? (
         <div key={transitionSeed} className="photo-modal__flight" style={flightStyle}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -99,7 +100,7 @@ export default function PhotoPreviewModal({
         />
         <aside className="photo-modal__meta">
           <div className="photo-modal__meta-top">
-            <span className="photo-modal__eyebrow">TIANSHU ARCHIVE</span>
+            <span className="photo-modal__eyebrow">旅行影像</span>
             <button
               type="button"
               className="photo-modal__close"
@@ -137,6 +138,6 @@ export default function PhotoPreviewModal({
           </>
         )}
       </div>
-    </div>
+    </div>, document.body
   );
 }

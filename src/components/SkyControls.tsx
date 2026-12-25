@@ -11,6 +11,7 @@ type Props = {
   offset: number;
   onChange: Dispatch<SetStateAction<SkySettings>>;
   province: string | null;
+  onClose: () => void;
   onOffset: (offset: number) => void;
 };
 
@@ -18,11 +19,8 @@ const times = [["晨曦",6],["正午",12],["夕照",18],["夜景",22]] as const;
 const weather = [["season","随季"],["clear","晴空"],["rain","细雨"],["snow","飞雪"]] as const;
 const winds = [["auto","自然"],["east","向东"],["south","向南"],["west","向西"],["north","向北"]] as const;
 
-export default function SkyControls({ value, offset, onChange, onOffset, province }: Props) {
-  const [open, setOpen] = useState(false);
+export default function SkyControls({ value, offset, onChange, onOffset, province, onClose }: Props) {
   const [now, setNow] = useState(Date.now);
-  const group = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -66,25 +64,9 @@ export default function SkyControls({ value, offset, onChange, onOffset, provinc
     }
   }
   useEffect(() => {
-    if (!open) return;
-    const outside = (e: PointerEvent) => {
-      if (!group.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    };
     const timer = window.setInterval(() => setNow(Date.now()), 10000);
-    document.addEventListener("pointerdown", outside, true);
-    window.addEventListener("keydown", escape, true);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("pointerdown", outside, true);
-      window.removeEventListener("keydown", escape, true);
-    };
-  }, [open]);
+    return () => clearInterval(timer);
+  }, []);
   const hour = beijingHour(now, offset);
   const clock = [Math.floor(hour), Math.floor(hour * 60) % 60].map(n => String(n).padStart(2,"0")).join(":");
   function adjust(hours: number) {
@@ -92,14 +74,10 @@ export default function SkyControls({ value, offset, onChange, onOffset, provinc
     onChange({ ...value, solar: true });
   }
 
-  return <div className="map-sky" ref={group}>
-    <button className={`hud-icon-btn ${open || value.solar || value.live ? "is-active" : ""}`} ref={trigger}
-      title="昼夜与气象" aria-expanded={open} onClick={() => { setNow(Date.now()); setOpen(!open); }}>
-      ◐ 昼夜
-    </button>
-    {open && <section aria-label="昼夜与气象">
+  return <div className="map-sky">
+    <section aria-label="昼夜与气象">
       <header><strong>昼夜与气象</strong><small>{value.live ? "天气快照" : "模拟场景"}</small>
-        <button aria-label="关闭昼夜面板" onClick={() => setOpen(false)}>×</button>
+        <button aria-label="关闭昼夜面板" onClick={onClose}>×</button>
       </header>
       <div className="sky-modes">
         <button aria-pressed={!value.live} onClick={() => manual(false)}>本地模拟</button>
@@ -134,6 +112,6 @@ export default function SkyControls({ value, offset, onChange, onOffset, provinc
           onChange={e => onChange({ ...value, meteors:e.target.checked })}/> 流星</label>
         <button onClick={() => manual(true)}>恢复原景</button>
       </footer>
-    </section>}
+    </section>
   </div>;
 }
