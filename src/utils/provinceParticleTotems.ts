@@ -1,5 +1,7 @@
 import gsap from "gsap";
 import * as THREE from "three";
+import { createLandmark } from "./landmarkScenes";
+import { isLandmark } from "./landmarkStops";
 import {
   buildTotemPointCloud,
   getProvinceTotemMeta,
@@ -20,7 +22,7 @@ export type ProvinceParticleTotemHandle = {
   setActiveProvince: (provinceName: string | null) => ProvinceTotemMeta | null;
   setDisplayMode: (mode: TotemDisplayMode) => void;
   setVisible: (visible: boolean) => void;
-  update: (timeSec: number) => void;
+  update: (timeSec: number, flyby: boolean, touring: boolean, lift: number) => void;
   dispose: () => void;
 };
 
@@ -93,6 +95,7 @@ const HERO_VERTEX = /* glsl */ `
   uniform float uMorph;
   uniform float uScale;
   uniform float uSpin;
+  uniform float uParticleFade;
 
   varying vec3 vColor;
   varying float vEnergy;
@@ -133,7 +136,7 @@ const HERO_VERTEX = /* glsl */ `
 
     vColor = color;
     vEnergy = invP;
-    vAlpha = smoothstep(0.0, 0.12, uMorph);
+    vAlpha = smoothstep(0.0, 0.12, uMorph) * uParticleFade;
 
     vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
     float depth = max(-mvPos.z, 0.7);
@@ -257,6 +260,7 @@ export function createProvinceParticleTotems(): ProvinceParticleTotemHandle {
       uMorph: { value: 0 },
       uScale: { value: 1.15 },
       uSpin: { value: 0 },
+      uParticleFade: { value: 1 },
     },
     vertexColors: true,
     transparent: true,
@@ -316,9 +320,18 @@ export function createProvinceParticleTotems(): ProvinceParticleTotemHandle {
   let activeProvince: string | null = null;
   let spinAccumulator = 0;
   let lastTime = 0;
+  let focusTime = 0, age = 0, reveal = 0;
+  let landmark: ReturnType<typeof createLandmark> | null = null;
+
+  function releaseLandmark() {
+    landmark?.dispose();
+    landmark = null;
+    reveal = age = 0;
+  }
 
   const syncVisibility = () => {
     group.visible = externalVisible && displayMode !== "off";
+    if (!group.visible) releaseLandmark();
     if (ambientPoints) {
       ambientPoints.visible = displayMode === "all";
     }
@@ -330,6 +343,7 @@ export function createProvinceParticleTotems(): ProvinceParticleTotemHandle {
   };
 
   const setProvinces = (anchors: ProvinceAnchorInput[]) => {
+    releaseLandmark();
     anchorMap.clear();
     flagshipIdMap.clear();
 
@@ -440,6 +454,7 @@ export function createProvinceParticleTotems(): ProvinceParticleTotemHandle {
       return provinceName ? getProvinceTotemMeta(provinceName) : null;
     }
     activeProvince = provinceName;
+    focusTime = 0;
 
     gsap.killTweensOf(heroMat.uniforms.uMorph);
     gsap.killTweensOf(pedestalMat.uniforms.uOpacity);
@@ -514,14 +529,47 @@ export function createProvinceParticleTotems(): ProvinceParticleTotemHandle {
     syncVisibility();
   };
 
-  const update = (timeSec: number) => {
+  const update = (timeSec: number, flyby: boolean, touring: boolean, lift: number) => {
     if (!group.visible) return;
     const dt = lastTime ? Math.min(0.05, Math.max(0, timeSec - lastTime)) : 0.016;
     lastTime = timeSec;
+    focusTime += dt;
+
+    // Reuse the particle assembly while the pointer is moving. Only build a
+    // detailed scene for a settled stop, after the last one has folded away.
+    const name = isLandmark(activeProvince) ? activeProvince : null;
+    if (landmark && landmark.name !== name) {
+      reveal = Math.max(0, reveal - dt / .32);
+      if (!reveal) releaseLandmark();
+    }
+    if (name && !landmark && focusTime > (touring ? .8 : .18)) {
+      const anchor = anchorMap.get(name);
+      if (anchor) {
+        landmark = createLandmark(name);
+        landmark.group.position.copy(anchor);
+        group.add(landmark.group);
+      }
+    }
+    if (landmark && landmark.name === name) {
+      reveal = Math.min(1, reveal + dt / .58);
+      age += dt * (flyby ? 1.8 : 1);
+      landmark.group.position.z = heroGroup.position.z + .06 + lift;
+    }
+    const detail = THREE.MathUtils.smootherstep(reveal, 0, 1);
+    const scale = THREE.MathUtils.damp(heroGroup.scale.x, flyby ? .63 : 1, 7, dt);
+    heroGroup.scale.setScalar(scale);
+    if (landmark) {
+      landmark.group.scale.setScalar(scale * (.001 + .999 * detail));
+      landmark.update(age, detail);
+    }
+    const presence = landmark && (landmark.name === name || !activeProvince) ? detail : 0;
+    heroMat.uniforms.uParticleFade.value = 1 - presence;
+    heroPoints.visible = presence < .999;
 
     if (ambientMat) {
       ambientMat.uniforms.uTime.value = timeSec;
     }
+    if (ambientPoints) ambientPoints.visible = !touring && displayMode === "all";
     if (heroGroup.visible) {
       spinAccumulator += dt * 0.56;
       heroMat.uniforms.uTime.value = timeSec;
@@ -532,6 +580,7 @@ export function createProvinceParticleTotems(): ProvinceParticleTotemHandle {
   };
 
   const dispose = () => {
+    releaseLandmark();
     gsap.killTweensOf(heroMat.uniforms.uMorph);
     gsap.killTweensOf(pedestalMat.uniforms.uOpacity);
     gsap.killTweensOf(beamMat.uniforms.uOpacity);

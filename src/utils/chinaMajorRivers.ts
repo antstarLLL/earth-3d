@@ -16,6 +16,13 @@ type RiverRoute = {
  * Curated major arteries of China (Zero-latency vector paths — no 20MB JSON stall!):
  * Flowing liquid-jade & champagne-gold veins directly over the sculpted 3D diorama!
  */
+export const YANGTZE_COORDS: [number, number][] = [
+  [91.1, 33.4], [94.8, 33.8], [97.2, 32.5], [99.1, 29.8], [100.0, 27.1],
+  [102.6, 26.5], [104.6, 28.7], [106.6, 29.6], [109.5, 31.0], [111.3, 30.7],
+  [113.1, 29.5], [114.3, 30.6], [116.2, 29.8], [118.4, 31.3], [119.5, 32.2],
+  [121.6, 31.4],
+];
+
 const MAJOR_CHINESE_RIVERS: RiverRoute[] = [
   {
     name: "长江",
@@ -23,12 +30,7 @@ const MAJOR_CHINESE_RIVERS: RiverRoute[] = [
     accent: "#dcfaff",
     radius: 0.0115,
     speed: 0.24,
-    coords: [
-      [91.1, 33.4], [94.8, 33.8], [97.2, 32.5], [99.1, 29.8], [100.0, 27.1],
-      [102.6, 26.5], [104.6, 28.7], [106.6, 29.6], [109.5, 31.0], [111.3, 30.7],
-      [113.1, 29.5], [114.3, 30.6], [116.2, 29.8], [118.4, 31.3], [119.5, 32.2],
-      [121.6, 31.4],
-    ],
+    coords: YANGTZE_COORDS,
   },
   {
     name: "黄河",
@@ -130,7 +132,7 @@ const RIVER_FRAGMENT = /* glsl */ `
     // Flowing liquid-light pulses streaming from source (0) to estuary (1)
     float pulse1 = pow(0.5 + 0.5 * sin(vT * 18.0 - uTime * uSpeed * 12.0), 6.0);
     float pulse2 = exp(-pow(fract(vT - uTime * uSpeed) - 0.5, 2.0) * 32.0);
-    float endsFade = smoothstep(0.0, 0.04, vT) * smoothstep(1.0, 0.96, vT);
+    float endsFade = smoothstep(0.0, 0.04, vT) * (1.0 - smoothstep(0.96, 1.0, vT));
     vec3 col = mix(uColor, uAccent, clamp(pulse1 * 0.32 + pulse2 * 0.60, 0.0, 1.0)) * 0.56;
     float alpha = (0.24 + pulse1 * 0.18 + pulse2 * 0.34) * endsFade * uOpacity * uGroupOpacity;
     gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.68));

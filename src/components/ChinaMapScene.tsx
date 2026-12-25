@@ -19,6 +19,9 @@ import type { Feature, FeatureCollection, GeoJsonProperties, Geometry } from "ge
 import { geoCentroid } from "d3-geo";
 import ProvincePhotoBadge from "@/components/ProvincePhotoBadge";
 import ProvinceTooltip from "@/components/ProvinceTooltip";
+import DragonFlightHud from "@/components/DragonFlightHud";
+import { loadFlightLandscape, type FlightLandscape } from "@/utils/flightLandscape";
+import { createDragonFlight, type DragonFlight, type FlightStatus } from "@/utils/dragonFlight";
 import TerrainExaggerationControl from "@/components/TerrainExaggerationControl";
 import TerrainSourceHint from "@/components/TerrainSourceHint";
 import ParticleTerrainControl from "@/components/ParticleTerrainControl";
@@ -112,10 +115,9 @@ import {
   type ProvinceParticleTotemHandle,
   type TotemDisplayMode,
 } from "@/utils/provinceParticleTotems";
-import {
-  SCENIC_TOUR_PROVINCES,
-  type ProvinceTotemMeta,
-} from "@/utils/totemSculptures";
+import { createDragonTour } from "@/utils/dragonTour";
+import { LANDMARK_PROVINCES, isLandmark } from "@/utils/landmarkStops";
+import type { ProvinceTotemMeta } from "@/utils/totemSculptures";
 
 type ProvinceRenderable = {
   name: string;
@@ -153,6 +155,7 @@ export type ChinaMapSceneHandle = {
   resetCamera: () => void;
   toggleTiltView: () => void;
   selectProvinceByName: (provinceName: string) => void;
+  dismissPearl: () => boolean;
 };
 
 type ChinaMapSceneProps = {
@@ -161,6 +164,7 @@ type ChinaMapSceneProps = {
   bloomEnabled?: boolean;
   totemMode?: TotemDisplayMode;
   dragonVisible?: boolean;
+  onFlightChange: (active: boolean) => void;
   scenicTourActive?: boolean;
   travelReplayActive?: boolean;
   onStopScenicTour?: () => void;
@@ -267,6 +271,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       bloomEnabled = true,
       totemMode = "all",
       dragonVisible = true,
+      onFlightChange,
       scenicTourActive = false,
       travelReplayActive = false,
       onStopScenicTour,
@@ -299,10 +304,17 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
     const totemModeRef = useRef<TotemDisplayMode>(totemMode);
     const dragonVisibleRef = useRef(dragonVisible);
     const scenicTourRef = useRef(scenicTourActive);
+    const tourRef = useRef<ReturnType<typeof createDragonTour> | null>(null);
     const travelReplayRef = useRef(travelReplayActive);
     const onStopScenicTourRef = useRef(onStopScenicTour);
     const onStopTravelReplayRef = useRef(onStopTravelReplay);
     const onActiveTotemChangeRef = useRef(onActiveTotemChange);
+    const [pearlActive, setPearlActive] = useState(false);
+    const [flightStatus, setFlightStatus] = useState<FlightStatus | null>(null);
+    const flightRef = useRef<DragonFlight | null>(null);
+    const flightWorldRef = useRef<FlightLandscape | null>(null);
+    const [preparingFlight, setPreparingFlight] = useState(false);
+    const canGuide = appMode === "china" && dragonVisible && !flightStatus && !scenicTourActive && !travelReplayActive;
     const [dropNotice, setDropNotice] = useState<string | null>(null);
     const [replayCaption, setReplayCaption] = useState<string | null>(null);
     const activeHeroProvinceRef = useRef<string | null>(null);
@@ -394,6 +406,10 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
     }, [dragonVisible]);
 
     useEffect(() => {
+      dragonLayerRef.current?.pearl.setEnabled(canGuide);
+    }, [canGuide]);
+
+    useEffect(() => {
       onActiveTotemChangeRef.current = onActiveTotemChange;
     }, [onActiveTotemChange]);
 
@@ -410,15 +426,6 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
     const syncTotemLayerMode = useCallback(() => {
       totemLayerRef.current?.setDisplayMode(resolveEffectiveTotemMode());
     }, [resolveEffectiveTotemMode]);
-
-    useEffect(() => {
-      totemModeRef.current = totemMode;
-      syncTotemLayerMode();
-      if (totemMode === "off") {
-        activeHeroProvinceRef.current = null;
-        onActiveTotemChangeRef.current?.(null);
-      }
-    }, [totemMode, syncTotemLayerMode]);
 
     const getVaultInfo = useCallback((provinceName: string) => {
       const storeEntry =
@@ -925,6 +932,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       const tempVec = new THREE.Vector3();
 
       badgeAnchorsRef.current.forEach((anchor, provinceName) => {
+        if (activeHeroProvinceRef.current === provinceName) return;
         anchor.getWorldPosition(tempVec).project(camera);
         if (tempVec.z <= -1 || tempVec.z >= 1) return;
         const data = getVaultInfo(provinceName);
@@ -973,7 +981,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
 
     const syncHeroTotem = useCallback(
       (overrideName?: string | null) => {
-        const target =
+        const target = totemModeRef.current === "off" ? null :
           overrideName !== undefined
             ? overrideName
             : (hoveredProvinceRef.current ?? selectedProvinceRef.current);
@@ -1011,6 +1019,13 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       },
       [updateProvinceStyle],
     );
+
+    useEffect(() => {
+      totemModeRef.current = totemMode;
+      syncTotemLayerMode();
+      if (scenicTourRef.current || travelReplayRef.current) syncHeroTotem(selectedProvinceRef.current);
+      else syncHeroTotem();
+    }, [totemMode, syncTotemLayerMode, syncHeroTotem]);
 
     const updateProvinceHover = useCallback(
       (provinceName: string | null) => {
@@ -1192,6 +1207,72 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       bindProvinceInfoCard(null);
       setTooltip(null);
     }, [bindProvinceInfoCard, updateProvinceHover, updateProvinceSelected]);
+
+    const launchFlight = async () => {
+      const scene = sceneRef.current, controls = controlsRef.current;
+      const canvas = rendererRef.current?.domElement;
+      if (!canGuide || !scene || !controls || !canvas || preparingFlight || flightRef.current) return;
+      // Stop the residual orbit at click time, before the first texture decode.
+      gsap.killTweensOf(controls.object.position);
+      gsap.killTweensOf(controls.target);
+      const home = controls.object.position.clone(), origin = controls.target.clone();
+      const damping = controls.enableDamping;
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = damping;
+      controls.object.position.copy(home);
+      controls.target.copy(origin);
+      controls.object.lookAt(origin);
+      if (!flightWorldRef.current) {
+        let cancelled = false;
+        const cancel = () => { cancelled = true; };
+        const escape = (event: KeyboardEvent) => {
+          if (event.key !== "Escape") return;
+          event.stopImmediatePropagation();
+          cancel();
+        };
+        controls.addEventListener("start", cancel);
+        window.addEventListener("keydown", escape, true);
+        setPreparingFlight(true);
+        try {
+          const world = await loadFlightLandscape(scene.environment);
+          if (sceneRef.current !== scene || !canvas.isConnected) {
+            world.dispose();
+            return;
+          }
+          flightWorldRef.current = world;
+          composerRef.current?.insertPass(world.clouds.pass, 1);
+          if (cancelled) return;
+        } catch {
+          setDropNotice("实景地图加载失败，请重试");
+          window.setTimeout(() => setDropNotice(null), 3200);
+          return;
+        } finally {
+          controls.removeEventListener("start", cancel);
+          window.removeEventListener("keydown", escape, true);
+          setPreparingFlight(false);
+        }
+      }
+      if (appModeRef.current !== "china" || !dragonVisibleRef.current ||
+          scenicTourRef.current || travelReplayRef.current) return;
+      interactionEnabledRef.current = false;
+      dragonLayerRef.current?.pearl.setEnabled(false);
+      setTooltip(null);
+      updateProvinceHover(null);
+      const world = flightWorldRef.current;
+      world.camera.aspect = canvas.clientWidth / canvas.clientHeight;
+      flightRef.current = createDragonFlight({
+        controls, canvas, world,
+        onChange: setFlightStatus,
+        onFinish() {
+          interactionEnabledRef.current = true;
+          onFlightChange(false);
+          setFlightStatus(null);
+          canvas.style.cursor = "grab";
+        },
+      });
+      onFlightChange(true);
+    };
 
     const handleProvinceClick = useCallback(
       (provinceName: string | null) => {
@@ -1689,6 +1770,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         resetCamera,
         toggleTiltView,
         selectProvinceByName,
+        dismissPearl: () => dragonLayerRef.current?.pearl.dismiss() ?? false,
       }),
       [
         bindProvinceInfoCard,
@@ -1743,6 +1825,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       const renderTarget = new THREE.WebGLRenderTarget(w, h, {
         type: THREE.HalfFloatType,
         samples: 4,
+        depthTexture: new THREE.DepthTexture(w, h),
       });
       const composer = new EffectComposer(renderer, renderTarget);
       const renderPass = new RenderPass(scene, camera);
@@ -1806,7 +1889,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
 
       // 3D Imperial Jade & Gold Chinese Dragon + drifting ink-jade sea of clouds encircling China
       let dragonTime = 0;
-      const dragonLayer = createChinaDragonLayer(camera, renderer);
+      const dragonLayer = createChinaDragonLayer(camera, renderer, setPearlActive);
       dragonLayer.setVisible(dragonVisibleRef.current);
       dragonLayerRef.current = dragonLayer;
       scene.add(dragonLayer.group);
@@ -1823,6 +1906,40 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       const standardMaterials = standardMaterialsRef.current;
       const provinceMap = provinceMapRef.current;
       const badgeAnchors = badgeAnchorsRef.current;
+      const head = new THREE.Vector3();
+      let visiting: string | null = null;
+      function updateLandmarks(time: number, flying: boolean) {
+        const layer = totemLayerRef.current;
+        if (!layer) return;
+        const idle = !hoveredProvinceRef.current && !selectedProvinceRef.current &&
+          !scenicTourRef.current && !travelReplayRef.current;
+        const automatic = idle && !flying && interactionEnabledRef.current &&
+          appModeRef.current === "china" && totemModeRef.current === "all";
+        let next: string | null = null;
+        if (automatic && dragonLayer.getHeadPosition(head)) {
+          rootGroup.worldToLocal(head);
+          // Give the current landmark a small lead, but allow a closer
+          // neighbour to take over even in the Pearl River Delta.
+          let nearest = .48;
+          for (const name of LANDMARK_PROVINCES) {
+            const anchor = provinceMap.get(name)?.anchorLocal;
+            if (!anchor) continue;
+            const distance = Math.hypot(head.x-anchor.x, head.y-anchor.y);
+            const score = visiting === name ? distance * .72 : distance;
+            if (score < nearest) {
+              nearest = score;
+              next = name;
+            }
+          }
+        }
+        if (idle && (next || visiting)) syncHeroTotem(next);
+        visiting = next;
+        const focus = activeHeroProvinceRef.current;
+        const province = focus ? provinceMap.get(focus) : null;
+        const lift = isTerrainActiveRef.current || isParticleActiveRef.current
+          ? .48 : (province?.group.position.z ?? 0);
+        layer.update(time, !!visiting, scenicTourRef.current, lift);
+      }
 
       const render = () => {
         rafRef.current = 0;
@@ -1835,7 +1952,30 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         lastFrameTimeRef.current = now;
         const timeSec = now * 0.001;
 
-        controls.update();
+        const flight = flightRef.current;
+        if (flight?.paused) {
+          rafRef.current = requestAnimationFrame(render);
+          return;
+        }
+        const tour = !flight ? tourRef.current?.(dt) : undefined;
+        if (!flight) controls.update();
+        const pose = flight?.update(dt);
+        if (flight && pose === null) {
+          flight.dispose();
+          flightRef.current = null;
+        }
+        if (renderPass.scene !== (pose?.world.scene ?? scene)) {
+          totemLayerRef.current?.setVisible(!pose);
+        }
+        renderPass.scene = pose?.world.scene ?? scene;
+        renderPass.camera = pose?.world.camera ?? camera;
+        if (pose) {
+          dragonTime += dt;
+          dragonLayer.update(dragonTime, pose);
+          composer.render();
+          rafRef.current = requestAnimationFrame(render);
+          return;
+        }
         stage.update(timeSec);
 
         if (isTerrainActiveRef.current && terrainMeshRef.current) {
@@ -1850,16 +1990,16 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         if (appModeRef.current === "china" || appModeRef.current === "transition") {
           flylineLayerRef.current?.update(dt);
           outlineChaseRef.current?.update(timeSec);
-          totemLayerRef.current?.update(timeSec);
           riversAndAuraRef.current?.update(timeSec);
           dragonTime += dt;
-          dragonLayerRef.current?.update(dragonTime);
+          dragonLayer.update(dragonTime, null, tour, !!visiting);
+          updateLandmarks(timeSec, !!flight);
           const topShaders = provinceTopShadersRef.current;
           for (let i = 0; i < topShaders.length; i += 1) {
             topShaders[i].uniforms.uTime.value = timeSec;
           }
         }
-        if (appModeRef.current === "china" && now - lastBadgeUpdateAtRef.current > 90) {
+        if (!flight && appModeRef.current === "china" && now - lastBadgeUpdateAtRef.current > 90) {
           refreshBadgePositions();
           lastBadgeUpdateAtRef.current = now;
         }
@@ -1894,6 +2034,12 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         bloomPass.resolution.set(rw, rh);
         camera.aspect = rw / rh;
         camera.updateProjectionMatrix();
+        const flightCamera = flightWorldRef.current?.camera;
+        if (flightCamera) {
+          flightCamera.aspect = camera.aspect;
+          flightCamera.updateProjectionMatrix();
+        }
+        if (flightRef.current?.paused) composer.render();
         refreshBadgePositions();
       });
       resizeObserver.observe(container);
@@ -1903,6 +2049,10 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         document.removeEventListener("visibilitychange", handleVisibilityChange);
         cancelAnimationFrame(rafRef.current);
         startRenderRef.current = () => undefined;
+        flightRef.current?.dispose();
+        flightRef.current = null;
+        flightWorldRef.current?.dispose();
+        flightWorldRef.current = null;
         controls.dispose();
         scene.traverse((object) => {
           gsap.killTweensOf(object);
@@ -1950,6 +2100,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           side.dispose();
         });
         standardMaterials.clear();
+        isLoadedRef.current = false;
         provinceMap.clear();
         pickableMeshesRef.current = [];
         badgeAnchors.clear();
@@ -1960,7 +2111,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         renderer.forceContextLoss();
         renderer.domElement.remove();
       };
-    }, [refreshBadgePositions]);
+    }, [refreshBadgePositions, syncHeroTotem]);
 
     useEffect(() => {
       const wrap = containerRef.current;
@@ -1995,57 +2146,34 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       return () => cancelAnimationFrame(frame);
     }, [appMode, mapDisplayMode, applyDisplayMode]);
 
-    // Scenic Auto-Tour ("星雕巡礼"): glides smoothly across flagship provinces,
-    // orbiting each province and vortex-assembling its 3D particle landmark sculpture.
+    // Run the tour on the render clock. Pausing a hidden tab freezes the
+    // route, the camera and the landmark choreography at the same instant.
     useEffect(() => {
       scenicTourRef.current = scenicTourActive;
-      if (!scenicTourActive || appMode !== "china" || !isLoadedRef.current) {
-        return undefined;
-      }
-
-      let step = 0;
-      const visitStop = (idx: number) => {
-        const provinceName = SCENIC_TOUR_PROVINCES[idx % SCENIC_TOUR_PROVINCES.length];
-        const province = provinceMapRef.current.get(provinceName);
-        if (!province) return;
-
-        updateProvinceSelected(provinceName);
-
-        const camera = cameraRef.current;
-        const controls = controlsRef.current;
-        if (camera && controls) {
-          const world = province.anchorLocal.clone();
-          chinaMapGroupRef.current.localToWorld(world);
-          const azimuth = (idx % 2 === 0 ? 1 : -1) * 0.85;
-          gsap.killTweensOf(camera.position);
-          gsap.killTweensOf(controls.target);
-          gsap.to(controls.target, {
-            x: world.x,
-            y: world.y,
-            z: world.z + 0.48,
-            duration: 1.35,
-            ease: "power2.inOut",
-          });
-          gsap.to(camera.position, {
-            x: world.x + azimuth,
-            y: world.y - 2.95,
-            z: world.z + 2.15,
-            duration: 1.35,
-            ease: "power2.inOut",
-          });
+      const camera = cameraRef.current, controls = controlsRef.current;
+      if (!scenicTourActive || appMode !== "china" || !isLoadedRef.current || !camera || !controls) return;
+      const anchors = new Map<string, THREE.Vector3>();
+      for (const name of LANDMARK_PROVINCES) {
+        const province = provinceMapRef.current.get(name);
+        if (!province) {
+          onStopScenicTourRef.current?.();
+          return;
         }
-      };
-
-      visitStop(0);
-      const timer = window.setInterval(() => {
-        step += 1;
-        visitStop(step);
-      }, 4600);
-
-      return () => {
-        window.clearInterval(timer);
-      };
-    }, [appMode, scenicTourActive, updateProvinceSelected]);
+        anchors.set(name, chinaMapGroupRef.current.localToWorld(province.anchorLocal.clone()));
+      }
+      gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(controls.target);
+      const head = controls.target.clone().add(new THREE.Vector3(-1, 1, 1));
+      const direction = new THREE.Vector3(1, 0, 0);
+      dragonLayerRef.current?.getHeadPosition(head, direction);
+      const selected = selectedProvinceRef.current;
+      const start = isLandmark(selected) ? selected : LANDMARK_PROVINCES[0];
+      // Replay the arrival animation even when the first stop was already open.
+      syncHeroTotem(null);
+      tourRef.current = createDragonTour(camera, controls.target, head, direction,
+        name => anchors.get(name)!.clone(), updateProvinceSelected, start);
+      return () => { tourRef.current = null; };
+    }, [appMode, scenicTourActive, syncHeroTotem, updateProvinceSelected]);
 
     // Chronological Travel Replay ("足迹电影回放"): flies smoothly across visited provinces in date order
     useEffect(() => {
@@ -2152,6 +2280,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       if (!renderer || !camera) return;
       const dom = renderer.domElement;
 
+      const pearl = dragonLayerRef.current?.pearl;
       let downX = 0;
       let downY = 0;
       const hitPoint = new THREE.Vector3();
@@ -2159,10 +2288,18 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       const handlePointerDown = (event: PointerEvent) => {
         downX = event.clientX;
         downY = event.clientY;
+        if (appMode === "china" && interactionEnabledRef.current) pearl?.down(event);
       };
 
       const handlePointerMove = (event: PointerEvent) => {
         if (appMode !== "china" || !interactionEnabledRef.current) return;
+        const cursor = pearl?.move(event);
+        if (cursor) {
+          dom.style.cursor = cursor;
+          setTooltip(null);
+          updateProvinceHover(null);
+          return;
+        }
         const rect = dom.getBoundingClientRect();
         pointerRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         pointerRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -2204,6 +2341,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       };
 
       const handlePointerLeave = () => {
+        pearl?.leave();
         if (isParticleActiveRef.current && particleLayerRef.current) {
           particleLayerRef.current.setPointerLocal(0, 0, false);
         }
@@ -2215,9 +2353,22 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
 
       const handleClick = (event: PointerEvent) => {
         if (appMode !== "china" || !interactionEnabledRef.current) return;
+        if (pearl?.consumeClick()) return;
         // Ignore clicks that were actually orbit drags
         const dragDist = Math.hypot(event.clientX - downX, event.clientY - downY);
         if (dragDist > 6) return;
+
+        // The first click is already moving the camera. Use the original
+        // selection on a double click, not the province now under the cursor.
+        if (event.detail === 2 && selectedProvinceRef.current && canGuide) {
+          const province = provinceMapRef.current.get(selectedProvinceRef.current);
+          if (province) {
+            setTooltip(null);
+            const anchor = chinaMapGroupRef.current.localToWorld(province.anchorLocal.clone());
+            pearl?.summon(anchor, true);
+            return;
+          }
+        }
 
         const rect = dom.getBoundingClientRect();
         pointerRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -2240,29 +2391,62 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       };
 
       dom.style.cursor = "grab";
-      dom.addEventListener("pointerdown", handlePointerDown);
+      dom.addEventListener("pointerdown", handlePointerDown, true);
+      if (pearl) {
+        dom.addEventListener("pointerup", pearl.up);
+        dom.addEventListener("pointercancel", pearl.up);
+        dom.addEventListener("lostpointercapture", pearl.up);
+        window.addEventListener("blur", pearl.dismiss);
+      }
       dom.addEventListener("pointermove", handlePointerMove);
       dom.addEventListener("pointerleave", handlePointerLeave);
       dom.addEventListener("click", handleClick);
       return () => {
-        dom.removeEventListener("pointerdown", handlePointerDown);
+        dom.removeEventListener("pointerdown", handlePointerDown, true);
+        if (pearl) {
+          dom.removeEventListener("pointerup", pearl.up);
+          dom.removeEventListener("pointercancel", pearl.up);
+          dom.removeEventListener("lostpointercapture", pearl.up);
+          window.removeEventListener("blur", pearl.dismiss);
+        }
         dom.removeEventListener("pointermove", handlePointerMove);
         dom.removeEventListener("pointerleave", handlePointerLeave);
         dom.removeEventListener("click", handleClick);
       };
-    }, [appMode, getVaultInfo, handleProvinceClick, updateProvinceHover]);
+    }, [appMode, canGuide, getVaultInfo, handleProvinceClick, updateProvinceHover]);
 
     return (
       <div
         ref={containerRef}
         className="china-map-wrap"
         onDragOver={(e) => e.preventDefault()}
-        onDrop={handlePhotoDrop}
+        onDrop={flightStatus ? (event) => event.preventDefault() : handlePhotoDrop}
         style={{
           pointerEvents: appMode === "china" ? "auto" : "none",
           visibility: appMode === "globe" ? "hidden" : "visible",
         }}
       >
+        {flightStatus && <DragonFlightHud status={flightStatus} controller={flightRef} />}
+        {canGuide && (
+          <div className="dragon-actions">
+            <button type="button" className="dragon-guide dragon-launch" onClick={launchFlight} disabled={preparingFlight}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinejoin="round">
+                <path d="M2 16 12 3l10 13-10-4zM6 19l6-2.5 6 2.5M12 3v9" />
+              </svg>
+              {preparingFlight ? "载入实景…" : "御龙飞行"}
+            </button>
+            <button
+              type="button"
+              className="dragon-guide"
+              aria-pressed={pearlActive}
+              title="快速划过地图唤出龙珠，拖动引龙，连点三次翻滚。双击省份绕行，点龙首互动，Esc 收珠"
+              onClick={() => dragonLayerRef.current?.pearl.toggle()}
+            >
+              <span className="dragon-guide__pearl" aria-hidden="true" />
+              {pearlActive ? "拖动引龙 · 收珠 ×" : "龙珠引路"}
+            </button>
+          </div>
+        )}
         {(dropNotice || (travelReplayActive && replayCaption)) && (
           <div
             style={{
@@ -2297,20 +2481,20 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           y={(tooltip?.y ?? 0) + 10}
         />
         <TerrainExaggerationControl
-          visible={appMode === "china" && mapDisplayMode === "terrain"}
+          visible={!flightStatus && appMode === "china" && mapDisplayMode === "terrain"}
           value={terrainExaggeration}
           onChange={handleExaggerationChange}
         />
         <TerrainSourceHint
-          visible={appMode === "china" && mapDisplayMode === "terrain" && !!terrainSourceText}
+          visible={!flightStatus && appMode === "china" && mapDisplayMode === "terrain" && !!terrainSourceText}
           source={terrainSourceText}
         />
         <ParticleTerrainControl
-          visible={appMode === "china" && mapDisplayMode === "particle"}
+          visible={!flightStatus && appMode === "china" && mapDisplayMode === "particle"}
           config={particleConfig}
           onChange={handleParticleConfigChange}
         />
-        {appMode === "china" && mapDisplayMode !== "particle"
+        {!flightStatus && !scenicTourActive && appMode === "china" && mapDisplayMode !== "particle"
           ? badgePositions.map((badge) => (
               <ProvincePhotoBadge
                 key={badge.name}

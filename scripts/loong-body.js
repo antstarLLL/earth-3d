@@ -1,7 +1,7 @@
 // Rest pose: +X across the spine, +Y dorsal, -Z from the head to the tail.
 // All surfaces share one draw call. The only dynamic buffer is a row of
 // four RGBA texels (side, up, forward, centre) per spine station.
-function makeLoongBody(length, segments, radius, seed, phase) {
+function makeLoongBody(length, segments, radius, seed, phase, boost) {
   const frames = new THREE.DataTexture(
     new Float32Array((segments + 1) * 16), 4, segments + 1,
     THREE.RGBAFormat, THREE.FloatType,
@@ -123,9 +123,10 @@ function makeLoongBody(length, segments, radius, seed, phase) {
   patch(material, shader => {
     shader.sh.uniforms.uSpine = { value: frames };
     shader.sh.uniforms.uBeat = phase;
+    shader.sh.uniforms.uBoost = boost;
     shader.vHead(`
       uniform sampler2D uSpine;
-      uniform float uTime, uBeat;
+      uniform float uTime, uBeat, uBoost;
       attribute vec4 aFinish;
       centroid varying float vGold, vDetail, vPulse, vAcross;
       vec3 station(int col, int row, float t) {
@@ -142,7 +143,9 @@ function makeLoongBody(length, segments, radius, seed, phase) {
       vDetail = aFinish.z;
       vAcross = aFinish.w;
       // One glint travels from the nape to the tail on each surge.
-      vPulse = pow(0.5 + 0.5 * cos(uBeat - 2.8 * s / ${segments}.0), 48.0);`);
+      vPulse = pow(0.5 + 0.5 * cos(uBeat - 2.8 * s / ${segments}.0), 48.0);
+      float rush = 0.5 + 0.5 * cos(uTime * 7.0 - s * 0.045);
+      vPulse += uBoost * (0.24 + 3.1 * pow(rush, 11.0));`);
     shader.v("#include <begin_vertex>", `
       float phase = 2.9 * uTime + 0.23 * position.z + position.x * 0.13;
       vec2 offset = position.xy + aFinish.y * (1.0 + 0.55 * vPulse) * vec2(sin(phase), 0.65 * cos(phase * 1.2));

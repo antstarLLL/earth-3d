@@ -28,6 +28,7 @@ import type { AppMode, MapDisplayMode, ProvinceMeta } from "@/types/province";
 import type { GlobeLightingMode } from "@/utils/globeShaders";
 import type { TotemDisplayMode } from "@/utils/provinceParticleTotems";
 import type { ProvinceTotemMeta } from "@/utils/totemSculptures";
+import { isLandmark } from "@/utils/landmarkStops";
 import { resolveProvinceAdcodeValue } from "@/lib/provinceAdcodes";
 import travelPhotoStore from "@/data/travelPhotoStore.json";
 import { downloadTravelFootprintPoster } from "@/utils/posterGenerator";
@@ -61,6 +62,7 @@ export default function Home() {
   const [bloomEnabled, setBloomEnabled] = useState(true);
   const [totemMode, setTotemMode] = useState<TotemDisplayMode>("all");
   const [dragonVisible, setDragonVisible] = useState(true);
+  const [flying, setFlying] = useState(false);
   const [scenicTourActive, setScenicTourActive] = useState(false);
   const [travelReplayActive, setTravelReplayActive] = useState(false);
   const [utcHourOffset, setUtcHourOffset] = useState(0);
@@ -207,6 +209,7 @@ export default function Home() {
 
   // Global keyboard shortcuts: 1-4 display modes, R reset camera, Escape step back
   useEffect(() => {
+    if (flying) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const activeTag = document.activeElement?.tagName;
       if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
@@ -222,6 +225,7 @@ export default function Home() {
           if (appMode === "china") chinaMapRef.current?.resetCamera();
           else provinceMapRef.current?.resetCamera();
         } else if (event.key === "Escape") {
+          if (appMode === "china" && chinaMapRef.current?.dismissPearl()) return;
           if (scenicTourActive) {
             setScenicTourActive(false);
             return;
@@ -258,6 +262,7 @@ export default function Home() {
     appMode,
     cityPhotoVaultVisible,
     exitProvinceCityMap,
+    flying,
     handleMapDisplayModeChange,
     scenicTourActive,
     selectedCountryInfo,
@@ -266,7 +271,7 @@ export default function Home() {
 
   const enteringChina = appMode === "transition" && transition.dragon;
   const showGlobeHud = appMode === "globe" || enteringChina;
-  const isMapMode = appMode === "china" || appMode === "province";
+  const isMapMode = !flying && (appMode === "china" || appMode === "province");
 
   return (
     <div className={`globe-page ${showGlobeHud ? "globe-page--globe" : "globe-page--map"}`}>
@@ -305,6 +310,7 @@ export default function Home() {
           bloomEnabled={bloomEnabled}
           totemMode={totemMode}
           dragonVisible={dragonVisible}
+          onFlightChange={setFlying}
           scenicTourActive={scenicTourActive}
           travelReplayActive={travelReplayActive}
           onStopScenicTour={() => setScenicTourActive(false)}
@@ -347,7 +353,7 @@ export default function Home() {
         <TransitionVeil active={appMode === "transition"} {...transition} />
 
         {/* TOP BAR HUD — cleanly partitioned into Left / Center / Right with ZERO overlap */}
-        <header className="hud-topbar">
+        {!flying && <header className="hud-topbar">
           <div className="hud-topbar__left">
             {showGlobeHud ? (
               <div className="globe-brand">
@@ -551,7 +557,7 @@ export default function Home() {
                             return next;
                           });
                         }}
-                        title="自动巡礼全国九大 3D 粒子风物星雕"
+                        title="自动巡礼全国 34 景，可先选省从当地出发"
                       >
                         {scenicTourActive ? "⏸ 停止巡礼" : "✦ 星雕巡礼"}
                       </button>
@@ -593,7 +599,7 @@ export default function Home() {
               </div>
             ) : null}
           </div>
-        </header>
+        </header>}
 
         {/* Context Cards & Legends */}
         <ChinaModeHeader
@@ -606,7 +612,7 @@ export default function Home() {
         <TerrainLegend visible={mapDisplayMode === "terrain" && isMapMode} />
 
         {/* Holographic 3D Particle Sculpture Caption Plaque */}
-        {appMode === "china" && activeTotem && totemMode !== "off" && (
+        {!flying && appMode === "china" && activeTotem && totemMode !== "off" && (
           <div
             key={activeTotem.provinceName}
             className={`totem-caption ${mapDisplayMode === "terrain" ? "totem-caption--raised" : ""}`}
@@ -621,7 +627,7 @@ export default function Home() {
             />
             <div className="totem-caption__text">
               <div className="totem-caption__eyebrow">
-                <span>3D PARTICLE SCULPTURE</span>
+                <span>{isLandmark(activeTotem.provinceName) ? "一省一景" : "3D PARTICLE SCULPTURE"}</span>
                 {scenicTourActive && <span className="totem-caption__tour-tag">星雕巡礼中</span>}
               </div>
               <div className="totem-caption__headline">
@@ -701,7 +707,7 @@ export default function Home() {
 
         <ProvincePhotoVault
           provinceName={selectedProvinceName}
-          visible={appMode === "china" && !!selectedProvince && !cityPhotoVaultVisible}
+          visible={!flying && appMode === "china" && !!selectedProvince && !cityPhotoVaultVisible}
           onEnterProvinceMap={enterProvinceCityMap}
           onClose={() => {
             setSelectedProvince(null);

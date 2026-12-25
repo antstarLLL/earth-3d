@@ -1155,7 +1155,7 @@ varying vec2 vQ;
 // Rest pose: +X across the spine, +Y dorsal, -Z from the head to the tail.
 // All surfaces share one draw call. The only dynamic buffer is a row of
 // four RGBA texels (side, up, forward, centre) per spine station.
-function makeLoongBody(length, segments, radius, seed, phase) {
+function makeLoongBody(length, segments, radius, seed, phase, boost) {
   const frames = new THREE.DataTexture(
     new Float32Array((segments + 1) * 16), 4, segments + 1,
     THREE.RGBAFormat, THREE.FloatType,
@@ -1277,9 +1277,10 @@ function makeLoongBody(length, segments, radius, seed, phase) {
   patch(material, shader => {
     shader.sh.uniforms.uSpine = { value: frames };
     shader.sh.uniforms.uBeat = phase;
+    shader.sh.uniforms.uBoost = boost;
     shader.vHead(`
       uniform sampler2D uSpine;
-      uniform float uTime, uBeat;
+      uniform float uTime, uBeat, uBoost;
       attribute vec4 aFinish;
       centroid varying float vGold, vDetail, vPulse, vAcross;
       vec3 station(int col, int row, float t) {
@@ -1296,7 +1297,9 @@ function makeLoongBody(length, segments, radius, seed, phase) {
       vDetail = aFinish.z;
       vAcross = aFinish.w;
       // One glint travels from the nape to the tail on each surge.
-      vPulse = pow(0.5 + 0.5 * cos(uBeat - 2.8 * s / ${segments}.0), 48.0);`);
+      vPulse = pow(0.5 + 0.5 * cos(uBeat - 2.8 * s / ${segments}.0), 48.0);
+      float rush = 0.5 + 0.5 * cos(uTime * 7.0 - s * 0.045);
+      vPulse += uBoost * (0.24 + 3.1 * pow(rush, 11.0));`);
     shader.v("#include <begin_vertex>", `
       float phase = 2.9 * uTime + 0.23 * position.z + position.x * 0.13;
       vec2 offset = position.xy + aFinish.y * (1.0 + 0.55 * vPulse) * vec2(sin(phase), 0.65 * cos(phase * 1.2));
@@ -1553,13 +1556,21 @@ function makeLoongWake(group, frames, seed) {
   dust.frustumCulled = false;
   dust.renderOrder = 41;
   group.add(silk, dust);
-  return { update, dispose: () => texture.dispose() };
+  function translate(delta) {
+    for (let i = 12; i < history.length; i += 16) {
+      history[i] += delta.x;
+      history[i + 1] += delta.y;
+      history[i + 2] += delta.z;
+    }
+  }
+  return { update, translate, reset() { last = -Infinity; }, dispose: () => texture.dispose() };
 }
 
 // Guide in the rig's Y-up space. Resample the path by distance, not by
 // frame count, so a fast turn reaches the tail at the same place at any FPS.
 function makeLoongGuidance(spine, step, count) {
   const path = Array.from({ length: count + 1 }, () => new THREE.Vector3());
+  const banks = new Float32Array(count + 1);
   const next = new THREE.Vector3(), goal = new THREE.Vector3(), centre = new THREE.Vector3();
   const dir = new THREE.Vector3(), forward = new THREE.Vector3();
   const side = new THREE.Vector3(), up = new THREE.Vector3();
@@ -1567,9 +1578,8 @@ function makeLoongGuidance(spine, step, count) {
   let heading = 0, speed = 0, start = 0, release = null, active = false, bank = 0;
   const angleDelta = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-  function steer(t, dt, target) {
+  function steer(t, dt, target, elapsed) {
     const nose = path[0];
-    const elapsed = release === null ? 0 : t - release;
     // Approach on a tangent. At the pearl the desired bearing becomes
     // perpendicular to the radius, avoiding a hard stop or a reversal.
     if (target) goal.copy(target);
@@ -1591,29 +1601,58 @@ function makeLoongGuidance(spine, step, count) {
       goal.fromArray(spine, 12);
       next.lerp(goal, 1 - Math.exp(-dt * 9 * sm(0.55, 2.45, elapsed)));
     }
+  }
+
+  function follow(t, dt, target, pilot, tourWeight) {
+    const nose = path[0];
+    const elapsed = release === null ? 0 : t - release;
+    if (pilot) {
+      next.copy(pilot.position);
+      bank = pilot.bank;
+      heading = Math.atan2(next.z - nose.z, next.x - nose.x);
+      if (dt) speed = clamp(next.distanceTo(nose) / dt, 22, 75);
+    } else {
+      steer(t, dt, target, elapsed);
+    }
     const advance = next.distanceTo(nose) / step;
     if (advance > 0.00001) {
       for (let i = count; i > 0; i--) {
         const p = i - advance;
-        if (p <= 0) path[i].lerpVectors(next, nose, i / advance);
-        else {
+        if (p <= 0) {
+          path[i].lerpVectors(next, nose, i / advance);
+          banks[i] = lerp(bank, banks[0], i / advance);
+        } else {
           const k = Math.floor(p);
           path[i].lerpVectors(path[k], path[k + 1], p - k);
+          banks[i] = lerp(banks[k], banks[k + 1], p - k);
         }
       }
       nose.copy(next);
+      banks[0] = bank;
     }
     centre.fromArray(spine, 12).lerp(nose, 1 - sm(1.3, 2.7, elapsed));
     for (let i = 0; i <= count; i++) {
       const k = i * 16, lag = i / count;
       const amount = 1 - sm(0.7 + lag * 2.8, 2.8 + lag * 2.8, elapsed);
       // Preserve the length of every bone, even while joining two curves.
-      dir.subVectors(path[Math.max(0, i - 2)], path[Math.min(count, i + 2)]).normalize();
+      const span = 2 + Math.round(12 * tourWeight);
+      dir.subVectors(path[Math.max(0, i - span)], path[Math.min(count, i + span)]).normalize();
+      if (tourWeight) {
+        // The snout anticipates the bend. Widen the tangent sample along
+        // the neck so a tight turn doesn't crease the body as it passes.
+        if (pilot?.forward && i < 34) dir.lerp(pilot.forward, .58 * (1 - sm(0, 34, i)));
+        // Let the shoulders bank into a turn before the hips. A travelling
+        // wave keeps the body swimming even during the long transfers.
+        const wave = t * 3.7 - lag * 13;
+        const strength = .26 * sm(0, .22, lag) * tourWeight;
+        dir.addScaledVector(side.set(dir.z, 0, -dir.x), strength * Math.sin(wave));
+        dir.y += strength * .83 * Math.cos(wave);
+      }
       forward.fromArray(spine, k + 8).lerp(dir, amount).normalize();
       if (i) centre.addScaledVector(forward, -step);
       side.set(forward.z, 0, -forward.x).normalize();
       const oldBank = Math.asin(clamp(spine[k + 1], -1, 1));
-      const roll = bank + 0.24 * Math.sin(t * 2.4 - lag * 11);
+      const roll = lerp(bank, banks[i], tourWeight) + 0.24 * Math.sin(t * 2.4 - lag * 11);
       side.applyAxisAngle(forward, lerp(oldBank, roll, amount * sm(0, 0.6, t - start)));
       up.crossVectors(forward, side);
       frame.makeBasis(side, up, forward).setPosition(centre).toArray(spine, k);
@@ -1622,11 +1661,36 @@ function makeLoongGuidance(spine, step, count) {
   }
 
   return {
+    // When the camera closes in, resize around the nose. Translate the
+    // existing path by the same amount so the next sample is a real step.
+    resize(ratio) {
+      goal.copy(path[0]).multiplyScalar(ratio - 1);
+      for (const p of path) p.add(goal);
+      return goal;
+    },
+    // The geographic world has a different origin and scale. Start a fresh
+    // flight path there, without drawing a chord from the province atlas.
+    switchWorld(t, flight) {
+      active = !!flight;
+      release = null;
+      start = t;
+      bank = 0;
+      if (!flight) return;
+      const a = flight.heading;
+      for (let i = 0; i <= count; i++) {
+        const lag = i * step, sway = 6 * (1 - Math.cos(lag * 0.046));
+        path[i].copy(flight.position);
+        path[i].x += -lag * Math.cos(a) - sway * Math.sin(a);
+        path[i].z += lag * Math.sin(a) - sway * Math.cos(a);
+        path[i].y += 3 * Math.sin(lag * 0.052);
+      }
+    },
     // Seed from the previous *visible* pose. Choose a nearby re-entry point
     // on release instead of chasing the original orbit across the country.
     begin(t, target, lead) {
       if (target && (!active || release !== null)) {
         for (let i = 0; i <= count; i++) path[i].fromArray(spine, i * 16 + 12);
+        banks.fill(0);
         heading = Math.atan2(spine[10], spine[8]);
         speed = 22;
         start = t;
@@ -1639,8 +1703,8 @@ function makeLoongGuidance(spine, step, count) {
       }
       return 0;
     },
-    apply(t, dt, target, rollAge) {
-      if (active) steer(t, dt, target);
+    apply(t, dt, target, rollAge, pilot, tourWeight) {
+      if (active) follow(t, dt, target, pilot, tourWeight);
       if (rollAge >= 0 && rollAge < 2.15) {
         for (let i = 0; i <= count; i++) {
           const angle = TAU * sm(0, 1.24, rollAge - 0.9 * i / count);
@@ -1725,7 +1789,12 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   group.name = "crimson-loong-engine";
   group.scale.setScalar(size);
   const phase = { value: 0 };
-  const { mesh, frames } = makeLoongBody(LEN, NS, radius, pal.seed, phase);
+  const boost = { value: 0 };
+  const pilot = { position: new THREE.Vector3(), heading: 0, bank: 0, forward: null };
+  const orientation = new THREE.Quaternion();
+  let tourMix = 0, rollStart = -Infinity;
+  let flying = false;
+  const { mesh, frames } = makeLoongBody(LEN, NS, radius, pal.seed, phase, boost);
   const spine = frames.image.data;
   const head = look.head.group;
   const guide = makeLoongGuidance(spine, step, NS);
@@ -1844,11 +1913,33 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   function update(timeSec, viewer, fov, height, input = {}) {
     const dt = clamp(timeSec - lastTime, 0, 0.05);
     lastTime = timeSec;
-    const { target, lookAt, nodAge = Infinity, rollAge = Infinity, rest = 0 } = input;
+    const { target, lookAt, tour, rest = 0 } = input;
+    const nodAge = tour?.nodAge ?? input.nodAge ?? Infinity;
+    if (tour && tour.rollAge < 2.15) rollStart = timeSec - tour.rollAge;
+    const flight = input.flight ? pilot : null;
+    const route = input.flight || tour;
+    const oldMix = tourMix;
+    tourMix = flight ? 0 : clamp(tourMix + (tour ? dt : -dt) / 1.48, 0, 1);
+    const scale = size * (input.flight?.scale ?? 1 - 0.56 * sm(0, 1, tourMix));
+    if (route) {
+      pilot.forward = tour?.forward;
+      pilot.heading = route.heading ?? 0;
+      pilot.position.copy(route.position).divideScalar(scale);
+      pilot.bank = route.bank;
+    }
+    if (!!flight !== flying) {
+      flying = !!flight;
+      guide.switchWorld(timeSec, flight);
+      effects.reset();
+      rollStart = -Infinity;
+      yaw = pitch = 0;
+    }
+    const rollAge = Math.min(input.rollAge ?? Infinity, timeSec - rollStart);
+    boost.value = input.flight?.boost ?? tour?.roar ?? 0;
     const nod = sm(0, 0.24, nodAge) * (1 - sm(0.34, 0.95, nodAge));
     const flourish = sm(0, 0.38, rollAge) * (1 - sm(1.2, 2.1, rollAge));
     if (viewer) {
-      G.camera.position.copy(viewer).divideScalar(size);
+      G.camera.position.copy(viewer).divideScalar(scale);
       G.camera.fov = fov;
       Post.H = height;
     }
@@ -1857,9 +1948,11 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
     phase.value = beat;
     G.uGust.value = 0.14 + 0.40 * surge + 0.09 * Math.sin(1.75 * timeSec);
     offset -= 0.17 * rest * dt;
-    offset += guide.begin(timeSec, target, bearing(timeSec));
+    offset += guide.begin(timeSec, target || route, bearing(timeSec));
+    if (!flight && oldMix !== tourMix) effects.translate(guide.resize(group.scale.x / scale));
+    group.scale.setScalar(scale);
     updateSpine(timeSec);
-    const chase = guide.apply(timeSec, dt, target, rollAge);
+    const chase = guide.apply(timeSec, dt, target, rollAge, route ? pilot : null, sm(0, .46, tourMix));
     readFrame(0);
 
     // Use a short look-ahead for the gaze and a centred difference for
@@ -1871,7 +1964,7 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
     st.wind.subVectors(prev, next).normalize().lerp(gaze.copy(fwd).negate(), chase).normalize();
     st.speed = lerp(11 + 15 * sm(13, 43, speed), 28, chase);
     const flow = sm(3, 26, st.speed);
-    effects.update(timeSec, 0.6 * surge + 0.4 * flow + 1.2 * flourish + 0.6 * nod, rollAge);
+    effects.update(timeSec, 0.6 * surge + 0.4 * flow + 1.2 * flourish + 0.6 * nod + boost.value, rollAge);
     // The mane shader works in the Z-up map frame, unlike the Y-up rig.
     look.U.air.value.set(st.wind.x, -st.wind.z, st.wind.y, flow * 0.52);
     const recoil = look.U.lag.value;
@@ -1880,21 +1973,30 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
 
     const turn = (1 - chase) * clamp(next.sub(centre).normalize().dot(side), -0.6, 0.6);
     const glance = Math.sin(1.33 * timeSec) * (1 - surge) * (1 - chase);
-    const focus = lookAt || target;
-    if (focus) gaze.subVectors(focus, centre).normalize();
+    const focus = tour?.focus || lookAt || target;
+    if (focus) gaze.copy(focus).divideScalar(tour ? scale : 1).sub(centre).normalize().multiplyScalar(tour?.attention ?? 1);
     const ease = 1 - Math.exp(-7 * dt);
     yaw = lerp(yaw, focus ? clamp(gaze.dot(side) * 0.72, -0.68, 0.68) : 0, ease);
     pitch = lerp(pitch, focus ? clamp(-gaze.dot(up) * 0.55, -0.46, 0.46) : 0, ease);
     head.position.copy(centre);
+    orientation.copy(head.quaternion);
     head.quaternion.setFromRotationMatrix(basis);
     head.rotateY(0.14 * (1 - chase) + 0.44 * turn + 0.21 * glance + yaw);
-    head.rotateX(pitch - nod * 0.46 - 0.12 + 0.44 * fwd.y - 0.19 * surge - 0.10 * Math.sin(1.76 * timeSec));
-    head.rotateZ(-0.26 * turn - 0.12 * glance);
+    head.rotateX(pitch + (tour?.pitch ?? 0) - nod * 0.46 - 0.12 + 0.44 * fwd.y - 0.19 * surge - 0.10 * Math.sin(1.76 * timeSec));
+    head.rotateZ(-0.26 * turn - 0.12 * glance + (tour?.tilt ?? 0));
+    // Cushion rapid changes in heading without damping a deliberate roll.
+    if (tour || tourMix) {
+      const limit = (rollAge < 1.4 ? 9 : 5) * dt;
+      const blend = Math.min(1 - Math.exp(-13 * dt), limit / Math.max(1e-5, orientation.angleTo(head.quaternion)));
+      // Ease out of the tracking lag as the free-roaming pose takes over.
+      const tracking = tour ? blend : lerp(1, blend, sm(0, .55, tourMix));
+      head.quaternion.copy(orientation.slerp(head.quaternion, tracking));
+    }
     head.updateMatrix();
     st.fwd.set(0, 0, 1).applyQuaternion(head.quaternion);
     st.up.set(0, 1, 0).applyQuaternion(head.quaternion);
     st.lid = sm(0, 0.07, nodAge) * (1 - sm(0.10, 0.24, nodAge));
-    st.jaw = 0.19 + nod * 0.44 + 0.09 * Math.sin(timeSec * 1.65) + 0.32 * surgeAt(beat - 0.25);
+    st.jaw = Math.min(1, 0.19 + nod * 0.44 + 0.09 * Math.sin(timeSec * 1.65) + 0.32 * surgeAt(beat - 0.25) + .78 * (tour?.roar ?? 0));
     st.roar = 0.65 * st.jaw;
     st.charge = 0.10 + 0.24 * surgeAt(beat + 0.45);
     st.glow = 0.23 + nod * 0.28 + flourish * 0.23 + 0.42 * surge + 0.06 * Math.sin(timeSec * 1.5);
@@ -1940,6 +2042,7 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   return {
     group,
     head,
+    spine,
     update,
     dispose() {
       effects.dispose();

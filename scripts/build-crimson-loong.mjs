@@ -151,7 +151,12 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   group.name = "crimson-loong-engine";
   group.scale.setScalar(size);
   const phase = { value: 0 };
-  const { mesh, frames } = makeLoongBody(LEN, NS, radius, pal.seed, phase);
+  const boost = { value: 0 };
+  const pilot = { position: new THREE.Vector3(), heading: 0, bank: 0, forward: null };
+  const orientation = new THREE.Quaternion();
+  let tourMix = 0, rollStart = -Infinity;
+  let flying = false;
+  const { mesh, frames } = makeLoongBody(LEN, NS, radius, pal.seed, phase, boost);
   const spine = frames.image.data;
   const head = look.head.group;
   const guide = makeLoongGuidance(spine, step, NS);
@@ -270,11 +275,33 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   function update(timeSec, viewer, fov, height, input = {}) {
     const dt = clamp(timeSec - lastTime, 0, 0.05);
     lastTime = timeSec;
-    const { target, lookAt, nodAge = Infinity, rollAge = Infinity, rest = 0 } = input;
+    const { target, lookAt, tour, rest = 0 } = input;
+    const nodAge = tour?.nodAge ?? input.nodAge ?? Infinity;
+    if (tour && tour.rollAge < 2.15) rollStart = timeSec - tour.rollAge;
+    const flight = input.flight ? pilot : null;
+    const route = input.flight || tour;
+    const oldMix = tourMix;
+    tourMix = flight ? 0 : clamp(tourMix + (tour ? dt : -dt) / 1.48, 0, 1);
+    const scale = size * (input.flight?.scale ?? 1 - 0.56 * sm(0, 1, tourMix));
+    if (route) {
+      pilot.forward = tour?.forward;
+      pilot.heading = route.heading ?? 0;
+      pilot.position.copy(route.position).divideScalar(scale);
+      pilot.bank = route.bank;
+    }
+    if (!!flight !== flying) {
+      flying = !!flight;
+      guide.switchWorld(timeSec, flight);
+      effects.reset();
+      rollStart = -Infinity;
+      yaw = pitch = 0;
+    }
+    const rollAge = Math.min(input.rollAge ?? Infinity, timeSec - rollStart);
+    boost.value = input.flight?.boost ?? tour?.roar ?? 0;
     const nod = sm(0, 0.24, nodAge) * (1 - sm(0.34, 0.95, nodAge));
     const flourish = sm(0, 0.38, rollAge) * (1 - sm(1.2, 2.1, rollAge));
     if (viewer) {
-      G.camera.position.copy(viewer).divideScalar(size);
+      G.camera.position.copy(viewer).divideScalar(scale);
       G.camera.fov = fov;
       Post.H = height;
     }
@@ -283,9 +310,11 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
     phase.value = beat;
     G.uGust.value = 0.14 + 0.40 * surge + 0.09 * Math.sin(1.75 * timeSec);
     offset -= 0.17 * rest * dt;
-    offset += guide.begin(timeSec, target, bearing(timeSec));
+    offset += guide.begin(timeSec, target || route, bearing(timeSec));
+    if (!flight && oldMix !== tourMix) effects.translate(guide.resize(group.scale.x / scale));
+    group.scale.setScalar(scale);
     updateSpine(timeSec);
-    const chase = guide.apply(timeSec, dt, target, rollAge);
+    const chase = guide.apply(timeSec, dt, target, rollAge, route ? pilot : null, sm(0, .46, tourMix));
     readFrame(0);
 
     // Use a short look-ahead for the gaze and a centred difference for
@@ -297,7 +326,7 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
     st.wind.subVectors(prev, next).normalize().lerp(gaze.copy(fwd).negate(), chase).normalize();
     st.speed = lerp(11 + 15 * sm(13, 43, speed), 28, chase);
     const flow = sm(3, 26, st.speed);
-    effects.update(timeSec, 0.6 * surge + 0.4 * flow + 1.2 * flourish + 0.6 * nod, rollAge);
+    effects.update(timeSec, 0.6 * surge + 0.4 * flow + 1.2 * flourish + 0.6 * nod + boost.value, rollAge);
     // The mane shader works in the Z-up map frame, unlike the Y-up rig.
     look.U.air.value.set(st.wind.x, -st.wind.z, st.wind.y, flow * 0.52);
     const recoil = look.U.lag.value;
@@ -306,21 +335,30 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
 
     const turn = (1 - chase) * clamp(next.sub(centre).normalize().dot(side), -0.6, 0.6);
     const glance = Math.sin(1.33 * timeSec) * (1 - surge) * (1 - chase);
-    const focus = lookAt || target;
-    if (focus) gaze.subVectors(focus, centre).normalize();
+    const focus = tour?.focus || lookAt || target;
+    if (focus) gaze.copy(focus).divideScalar(tour ? scale : 1).sub(centre).normalize().multiplyScalar(tour?.attention ?? 1);
     const ease = 1 - Math.exp(-7 * dt);
     yaw = lerp(yaw, focus ? clamp(gaze.dot(side) * 0.72, -0.68, 0.68) : 0, ease);
     pitch = lerp(pitch, focus ? clamp(-gaze.dot(up) * 0.55, -0.46, 0.46) : 0, ease);
     head.position.copy(centre);
+    orientation.copy(head.quaternion);
     head.quaternion.setFromRotationMatrix(basis);
     head.rotateY(0.14 * (1 - chase) + 0.44 * turn + 0.21 * glance + yaw);
-    head.rotateX(pitch - nod * 0.46 - 0.12 + 0.44 * fwd.y - 0.19 * surge - 0.10 * Math.sin(1.76 * timeSec));
-    head.rotateZ(-0.26 * turn - 0.12 * glance);
+    head.rotateX(pitch + (tour?.pitch ?? 0) - nod * 0.46 - 0.12 + 0.44 * fwd.y - 0.19 * surge - 0.10 * Math.sin(1.76 * timeSec));
+    head.rotateZ(-0.26 * turn - 0.12 * glance + (tour?.tilt ?? 0));
+    // Cushion rapid changes in heading without damping a deliberate roll.
+    if (tour || tourMix) {
+      const limit = (rollAge < 1.4 ? 9 : 5) * dt;
+      const blend = Math.min(1 - Math.exp(-13 * dt), limit / Math.max(1e-5, orientation.angleTo(head.quaternion)));
+      // Ease out of the tracking lag as the free-roaming pose takes over.
+      const tracking = tour ? blend : lerp(1, blend, sm(0, .55, tourMix));
+      head.quaternion.copy(orientation.slerp(head.quaternion, tracking));
+    }
     head.updateMatrix();
     st.fwd.set(0, 0, 1).applyQuaternion(head.quaternion);
     st.up.set(0, 1, 0).applyQuaternion(head.quaternion);
     st.lid = sm(0, 0.07, nodAge) * (1 - sm(0.10, 0.24, nodAge));
-    st.jaw = 0.19 + nod * 0.44 + 0.09 * Math.sin(timeSec * 1.65) + 0.32 * surgeAt(beat - 0.25);
+    st.jaw = Math.min(1, 0.19 + nod * 0.44 + 0.09 * Math.sin(timeSec * 1.65) + 0.32 * surgeAt(beat - 0.25) + .78 * (tour?.roar ?? 0));
     st.roar = 0.65 * st.jaw;
     st.charge = 0.10 + 0.24 * surgeAt(beat + 0.45);
     st.glow = 0.23 + nod * 0.28 + flourish * 0.23 + 0.42 * surge + 0.06 * Math.sin(timeSec * 1.5);
@@ -366,6 +404,7 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   return {
     group,
     head,
+    spine,
     update,
     dispose() {
       effects.dispose();

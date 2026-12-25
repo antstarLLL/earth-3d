@@ -18,6 +18,7 @@ export type TotemShapeId =
   | "palm_island"
   | "cliff_pavilion"
   | "panda"
+  | "terracotta"
   | "peacock_lotus"
   | "potala_peak"
   | "dunhuang_ribbon";
@@ -281,9 +282,9 @@ export const PROVINCE_TOTEMS: Record<string, ProvinceTotemMeta> = {
   },
   陕西省: {
     provinceName: "陕西省",
-    title: "长安大雁塔",
-    subtitle: "盛唐古都 · 丝路起点",
-    shape: "pagoda",
+    title: "秦陵兵马俑",
+    subtitle: "秦俑列阵 · 关中雄风",
+    shape: "terracotta",
     primaryColor: "#f0c26e",
     secondaryColor: "#d99252",
     accentColor: "#fff3d4",
@@ -354,18 +355,6 @@ export const PROVINCE_TOTEMS: Record<string, ProvinceTotemMeta> = {
     accentColor: "#fff8e8",
   },
 };
-
-export const SCENIC_TOUR_PROVINCES = [
-  "北京市",
-  "上海市",
-  "浙江省",
-  "广东省",
-  "四川省",
-  "西藏自治区",
-  "云南省",
-  "黑龙江省",
-  "新疆维吾尔自治区",
-] as const;
 
 export function getProvinceTotemMeta(provinceName: string): ProvinceTotemMeta {
   return (
@@ -701,8 +690,22 @@ export function buildTotemPointCloud(
       break;
     }
 
+    case "terracotta": {
+      for (let row = 0; row < 3; row++) {
+        for (let col = -1; col <= 1; col++) {
+          const x = col*.31, y = (row-1)*.30, z = row*.082;
+          addCylinder(b, .105, .084, z+.14, z+.45, N(88), c1, .92, x, y);
+          addEllipsoid(b, x, y, z+.52, .07, .07, .085, N(52), c2);
+          for (const side of [-1, 1]) {
+            addLine(b, x+side*.05, y, z+.02, x+side*.05, y, z+.2, N(21), c2);
+          }
+          addLine(b, x+.13, y, z, x+.13, y, z+.68, N(33), c3);
+        }
+      }
+      break;
+    }
     case "pagoda": {
-      // 5-tier octagonal classic Chinese pagoda (雷峰塔 / 黄鹤楼 / 大雁塔)
+      // 5-tier octagonal classic Chinese pagoda (雷峰塔 / 黄鹤楼)
       addRing(b, 0.44, 0.02, N(120), c2, 1.0);
       const tiers = 5;
       for (let t = 0; t < tiers; t += 1) {

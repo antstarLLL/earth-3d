@@ -178,5 +178,12 @@ function makeLoongWake(group, frames, seed) {
   dust.frustumCulled = false;
   dust.renderOrder = 41;
   group.add(silk, dust);
-  return { update, dispose: () => texture.dispose() };
+  function translate(delta) {
+    for (let i = 12; i < history.length; i += 16) {
+      history[i] += delta.x;
+      history[i + 1] += delta.y;
+      history[i + 2] += delta.z;
+    }
+  }
+  return { update, translate, reset() { last = -Infinity; }, dispose: () => texture.dispose() };
 }

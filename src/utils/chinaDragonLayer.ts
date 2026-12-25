@@ -1,15 +1,23 @@
 import * as THREE from "three";
+import { createDragonPearl, type DragonIntent } from "./dragonPearl";
+import type { FlightPose } from "./dragonFlight";
+import type { DragonTourPose } from "./dragonTour";
 
 export type ChinaDragonLayerHandle = {
+  pearl: ReturnType<typeof createDragonPearl>;
   group: THREE.Group;
   setVisible: (visible: boolean) => void;
-  update: (timeSec: number) => void;
+  getHeadPosition: (out: THREE.Vector3, direction?: THREE.Vector3) => THREE.Vector3 | null;
+  update: (timeSec: number, flight?: FlightPose | null, tour?: DragonTourPose, passing?: boolean) => void;
   dispose: () => void;
 };
 
 type CrimsonLoongInstance = {
   group: THREE.Group;
-  update: (timeSec: number, viewer: THREE.Vector3, fov: number, height: number) => void;
+  head: THREE.Group;
+  spine: Float32Array;
+  update: (timeSec: number, viewer: THREE.Vector3, fov: number, height: number,
+    intent: DragonIntent & { flight?: Omit<FlightPose, "world">; tour?: DragonTourPose }) => void;
   dispose: () => void;
 };
 
@@ -137,6 +145,7 @@ const CLOUD_SEA_FRAGMENT = /* glsl */ `
 export function createChinaDragonLayer(
   camera: THREE.PerspectiveCamera,
   renderer: THREE.WebGLRenderer,
+  onPearlActive: (active: boolean) => void,
 ): ChinaDragonLayerHandle {
   const group = new THREE.Group();
   group.name = "china-crimson-loong-and-clouds";
@@ -151,7 +160,8 @@ export function createChinaDragonLayer(
     { z: -0.26, size: 17.5, opacity: 0.42 },
     { z: 0.02, size: 16.0, opacity: 0.24 },
   ]) {
-    const geom = new THREE.PlaneGeometry(def.size, def.size);
+    // At dragon height the horizon exposes the long axis of the mist.
+    const geom = new THREE.PlaneGeometry(def.size / 0.76, def.size);
     const mat = new THREE.ShaderMaterial({
       vertexShader: CLOUD_SEA_VERTEX,
       fragmentShader: CLOUD_SEA_FRAGMENT,
@@ -179,14 +189,47 @@ export function createChinaDragonLayer(
   dragonWrapper.rotation.x = Math.PI / 2;
   dragonWrapper.scale.setScalar(0.024);
   dragonWrapper.position.set(-0.26, 0.05, 0.02);
-  group.add(dragonWrapper);
+  let clearance = 0;
+  const pearl = createDragonPearl(camera, renderer.domElement, onPearlActive);
+  // Three sorts transparent groups before individual meshes. Keep the
+  // draggable pearl above province labels and the selected landmark.
+  const pearlOverlay = new THREE.Group();
+  pearlOverlay.renderOrder = 60;
+  pearlOverlay.add(pearl.mesh);
+  group.add(dragonWrapper, pearlOverlay);
 
   // Barbels are built in dragon space. Measure their screen coverage with
   // the actual map camera, including orbit, zoom and device pixel ratio.
   const viewer = new THREE.Vector3();
-  const poseDragon = (instance: CrimsonLoongInstance, time: number) => {
-    dragonWrapper.worldToLocal(camera.getWorldPosition(viewer));
-    instance.update(time, viewer, camera.fov, renderer.domElement.height);
+  const tourNose = new THREE.Vector3(), tourFocus = new THREE.Vector3(), tourForward = new THREE.Vector3();
+  const localFlight = { position: new THREE.Vector3(), heading: 0, bank: 0, boost: 0, scale: 1 };
+  const poseDragon = (instance: CrimsonLoongInstance, time: number, flight?: FlightPose | null, tour?: DragonTourPose) => {
+    const parent = flight?.world.scene ?? group;
+    if (dragonWrapper.parent !== parent) parent.add(dragonWrapper);
+    const view = flight?.world.camera ?? camera;
+    dragonWrapper.worldToLocal(view.getWorldPosition(viewer));
+    const intent: DragonIntent & { flight?: typeof localFlight; tour?: DragonTourPose } = pearl.update(instance, time);
+    if (flight) {
+      dragonWrapper.worldToLocal(localFlight.position.copy(flight.position));
+      localFlight.heading = flight.heading;
+      localFlight.bank = flight.bank;
+      localFlight.boost = flight.boost;
+      localFlight.scale = flight.scale;
+    }
+    intent.flight = flight ? localFlight : undefined;
+    if (tour) {
+      dragonWrapper.worldToLocal(tourNose.copy(tour.position));
+      dragonWrapper.worldToLocal(tourFocus.copy(tour.focus));
+      tourForward.set(tour.forward.x, tour.forward.z, -tour.forward.y);
+      intent.tour = { ...tour, position: tourNose, focus: tourFocus, forward: tourForward };
+    } else {
+      intent.tour = undefined;
+    }
+    instance.update(time, viewer, view.fov, renderer.domElement.height, intent);
+    if (flight) {
+      instance.group.updateWorldMatrix(true, false);
+      flight.world.follow(instance.spine, instance.group.matrixWorld, flight.boost);
+    }
   };
 
   let dragon: CrimsonLoongInstance | null = null;
@@ -220,16 +263,23 @@ export function createChinaDragonLayer(
     });
 
   /* ---------- Frame Update ---------- */
-  const update = (timeSec: number) => {
+  const update: ChinaDragonLayerHandle["update"] = (timeSec, flight, tour, passing) => {
+    const dt = Math.min(.05, timeSec - lastTimeSec);
     lastTimeSec = timeSec;
-    if (!group.visible) return;
+    if (!group.visible && !tour) return;
+
+    // Only free roaming needs extra altitude. The guided routes already
+    // include clearance, and moving the entire rig would displace the tail.
+    const climb = passing && !tour && !pearl.mesh.visible;
+    clearance = flight ? 0 : THREE.MathUtils.damp(clearance, climb ? .49 : 0, 3.6, dt);
+    dragonWrapper.position.z = .02 + clearance;
 
     for (const layer of cloudLayers) {
       layer.mat.uniforms.uTime.value = timeSec;
     }
 
     if (dragon) {
-      poseDragon(dragon, timeSec);
+      poseDragon(dragon, timeSec, flight, tour);
     }
   };
 
@@ -241,6 +291,7 @@ export function createChinaDragonLayer(
 
   const dispose = () => {
     disposed = true;
+    pearl.dispose();
     if (dragon) {
       dragon.dispose();
       dragon = null;
@@ -250,5 +301,12 @@ export function createChinaDragonLayer(
     group.clear();
   };
 
-  return { group, setVisible, update, dispose };
+  return {
+    group, pearl, setVisible, update, dispose,
+    getHeadPosition(out, direction) {
+      if (!dragon || !group.visible) return null;
+      if (direction) dragon.head.getWorldDirection(direction);
+      return dragon.head.getWorldPosition(out);
+    },
+  };
 }
