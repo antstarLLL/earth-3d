@@ -1,0 +1,557 @@
+{
+  "CN": {
+    "nameZh": "中国",
+    "nameEn": "China",
+    "capital": "Beijing",
+    "population": "1,408,280,000+",
+    "area": "9,706,961 km²",
+    "region": "亚洲",
+    "lat": 35,
+    "lng": 105,
+    "flag": "/assets/flags/cn.svg"
+  },
+  "US": {
+    "nameZh": "美国",
+    "nameEn": "United States",
+    "capital": "Washington, D.C.",
+    "population": "340,110,988+",
+    "area": "9,525,067 km²",
+    "region": "美洲",
+    "lat": 38,
+    "lng": -97,
+    "flag": "/assets/flags/us.svg"
+  },
+  "JP": {
+    "nameZh": "日本",
+    "nameEn": "Japan",
+    "capital": "Tokyo",
+    "population": "123,210,000+",
+    "area": "377,930 km²",
+    "region": "亚洲",
+    "lat": 36,
+    "lng": 138,
+    "flag": "/assets/flags/jp.svg"
+  },
+  "IN": {
+    "nameZh": "印度",
+    "nameEn": "India",
+    "capital": "New Delhi",
+    "population": "1,417,492,000+",
+    "area": "3,287,263 km²",
+    "region": "亚洲",
+    "lat": 20,
+    "lng": 77,
+    "flag": "/assets/flags/in.svg"
+  },
+  "GR": {
+    "nameZh": "希腊",
+    "nameEn": "Greece",
+    "capital": "Athens",
+    "population": "10,400,720+",
+    "area": "131,990 km²",
+    "region": "欧洲",
+    "lat": 39,
+    "lng": 22,
+    "flag": "/assets/flags/gr.svg"
+  },
+  "LY": {
+    "nameZh": "利比亚",
+    "nameEn": "Libya",
+    "capital": "Tripoli",
+    "population": "7,459,000+",
+    "area": "1,759,540 km²",
+    "region": "非洲",
+    "lat": 25,
+    "lng": 17,
+    "flag": "/assets/flags/ly.svg"
+  },
+  "MX": {
+    "nameZh": "墨西哥",
+    "nameEn": "Mexico",
+    "capital": "Mexico City",
+    "population": "130,575,786+",
+    "area": "1,964,375 km²",
+    "region": "美洲",
+    "lat": 23,
+    "lng": -102,
+    "flag": "/assets/flags/mx.svg"
+  },
+  "NO": {
+    "nameZh": "挪威",
+    "nameEn": "Norway",
+    "capital": "Oslo",
+    "population": "5,606,944+",
+    "area": "386,224 km²",
+    "region": "欧洲",
+    "lat": 62,
+    "lng": 10,
+    "flag": "/assets/flags/no.svg"
+  },
+  "GB": {
+    "nameZh": "英国",
+    "nameEn": "United Kingdom",
+    "capital": "London",
+    "population": "69,281,437+",
+    "area": "244,376 km²",
+    "region": "欧洲",
+    "lat": 54,
+    "lng": -2,
+    "flag": "/assets/flags/gb.svg"
+  },
+  "FR": {
+    "nameZh": "法国",
+    "nameEn": "France",
+    "capital": "Paris",
+    "population": "66,351,959+",
+    "area": "543,908 km²",
+    "region": "欧洲",
+    "lat": 46,
+    "lng": 2,
+    "flag": "/assets/flags/fr.svg"
+  },
+  "DE": {
+    "nameZh": "德国",
+    "nameEn": "Germany",
+    "capital": "Berlin",
+    "population": "83,491,249+",
+    "area": "357,114 km²",
+    "region": "欧洲",
+    "lat": 51,
+    "lng": 9,
+    "flag": "/assets/flags/de.svg"
+  },
+  "BR": {
+    "nameZh": "巴西",
+    "nameEn": "Brazil",
+    "capital": "Brasília",
+    "population": "213,421,037+",
+    "area": "8,515,767 km²",
+    "region": "美洲",
+    "lat": -10,
+    "lng": -55,
+    "flag": "/assets/flags/br.svg"
+  },
+  "AU": {
+    "nameZh": "澳大利亚",
+    "nameEn": "Australia",
+    "capital": "Canberra",
+    "population": "27,536,874+",
+    "area": "7,692,024 km²",
+    "region": "大洋洲",
+    "lat": -27,
+    "lng": 133,
+    "flag": "/assets/flags/au.svg"
+  },
+  "RU": {
+    "nameZh": "俄罗斯",
+    "nameEn": "Russia",
+    "capital": "Moscow",
+    "population": "146,028,325+",
+    "area": "17,098,246 km²",
+    "region": "欧洲",
+    "lat": 60,
+    "lng": 100,
+    "flag": "/assets/flags/ru.svg"
+  },
+  "CA": {
+    "nameZh": "加拿大",
+    "nameEn": "Canada",
+    "capital": "Ottawa",
+    "population": "41,651,653+",
+    "area": "9,984,670 km²",
+    "region": "美洲",
+    "lat": 60,
+    "lng": -95,
+    "flag": "/assets/flags/ca.svg"
+  },
+  "KR": {
+    "nameZh": "韩国",
+    "nameEn": "South Korea",
+    "capital": "Seoul",
+    "population": "51,159,889+",
+    "area": "100,210 km²",
+    "region": "亚洲",
+    "lat": 37,
+    "lng": 127.5
+  },
+  "IT": {
+    "nameZh": "意大利",
+    "nameEn": "Italy",
+    "capital": "Rome",
+    "population": "58,927,633+",
+    "area": "301,336 km²",
+    "region": "欧洲",
+    "lat": 42.83333333,
+    "lng": 12.83333333
+  },
+  "ES": {
+    "nameZh": "西班牙",
+    "nameEn": "Spain",
+    "capital": "Madrid",
+    "population": "49,315,949+",
+    "area": "505,992 km²",
+    "region": "欧洲",
+    "lat": 40,
+    "lng": -4
+  },
+  "EG": {
+    "nameZh": "埃及",
+    "nameEn": "Egypt",
+    "capital": "Cairo",
+    "population": "107,271,260+",
+    "area": "1,002,450 km²",
+    "region": "非洲",
+    "lat": 27,
+    "lng": 30
+  },
+  "ZA": {
+    "nameZh": "南非",
+    "nameEn": "South Africa",
+    "capital": "Pretoria",
+    "population": "63,100,945+",
+    "area": "1,221,037 km²",
+    "region": "非洲",
+    "lat": -29,
+    "lng": 24
+  },
+  "AR": {
+    "nameZh": "阿根廷",
+    "nameEn": "Argentina",
+    "capital": "Buenos Aires",
+    "population": "46,735,004+",
+    "area": "2,780,400 km²",
+    "region": "美洲",
+    "lat": -34,
+    "lng": -64
+  },
+  "ID": {
+    "nameZh": "印度尼西亚",
+    "nameEn": "Indonesia",
+    "capital": "Jakarta",
+    "population": "284,438,782+",
+    "area": "1,904,569 km²",
+    "region": "亚洲",
+    "lat": -5,
+    "lng": 120
+  },
+  "TH": {
+    "nameZh": "泰国",
+    "nameEn": "Thailand",
+    "capital": "Bangkok",
+    "population": "65,859,640+",
+    "area": "513,120 km²",
+    "region": "亚洲",
+    "lat": 15,
+    "lng": 100
+  },
+  "VN": {
+    "nameZh": "越南",
+    "nameEn": "Vietnam",
+    "capital": "Hanoi",
+    "population": "101,343,800+",
+    "area": "331,212 km²",
+    "region": "亚洲",
+    "lat": 16.16666666,
+    "lng": 107.83333333
+  },
+  "TR": {
+    "nameZh": "土耳其",
+    "nameEn": "Turkey",
+    "capital": "Ankara",
+    "population": "85,664,944+",
+    "area": "783,562 km²",
+    "region": "亚洲",
+    "lat": 39,
+    "lng": 35
+  },
+  "SA": {
+    "nameZh": "沙特阿拉伯",
+    "nameEn": "Saudi Arabia",
+    "capital": "Riyadh",
+    "population": "35,300,280+",
+    "area": "2,149,690 km²",
+    "region": "亚洲",
+    "lat": 25,
+    "lng": 45
+  },
+  "IR": {
+    "nameZh": "伊朗",
+    "nameEn": "Iran",
+    "capital": "Tehran",
+    "population": "85,961,000+",
+    "area": "1,648,195 km²",
+    "region": "亚洲",
+    "lat": 32,
+    "lng": 53
+  },
+  "IQ": {
+    "nameZh": "伊拉克",
+    "nameEn": "Iraq",
+    "capital": "Baghdad",
+    "population": "46,118,793+",
+    "area": "438,317 km²",
+    "region": "亚洲",
+    "lat": 33,
+    "lng": 44
+  },
+  "PL": {
+    "nameZh": "波兰",
+    "nameEn": "Poland",
+    "capital": "Warsaw",
+    "population": "37,392,000+",
+    "area": "312,679 km²",
+    "region": "欧洲",
+    "lat": 52,
+    "lng": 20
+  },
+  "UA": {
+    "nameZh": "乌克兰",
+    "nameEn": "Ukraine",
+    "capital": "Kyiv",
+    "population": "32,862,000+",
+    "area": "603,550 km²",
+    "region": "欧洲",
+    "lat": 49,
+    "lng": 32
+  },
+  "SE": {
+    "nameZh": "瑞典",
+    "nameEn": "Sweden",
+    "capital": "Stockholm",
+    "population": "10,605,098+",
+    "area": "450,295 km²",
+    "region": "欧洲",
+    "lat": 62,
+    "lng": 15
+  },
+  "FI": {
+    "nameZh": "芬兰",
+    "nameEn": "Finland",
+    "capital": "Helsinki",
+    "population": "5,650,325+",
+    "area": "338,455 km²",
+    "region": "欧洲",
+    "lat": 64,
+    "lng": 26
+  },
+  "NL": {
+    "nameZh": "荷兰",
+    "nameEn": "Netherlands",
+    "capital": "Amsterdam",
+    "population": "18,100,436+",
+    "area": "41,865 km²",
+    "region": "欧洲",
+    "lat": 52.5,
+    "lng": 5.75
+  },
+  "BE": {
+    "nameZh": "比利时",
+    "nameEn": "Belgium",
+    "capital": "Brussels",
+    "population": "11,825,551+",
+    "area": "30,528 km²",
+    "region": "欧洲",
+    "lat": 50.83333333,
+    "lng": 4
+  },
+  "CH": {
+    "nameZh": "瑞士",
+    "nameEn": "Switzerland",
+    "capital": "Bern",
+    "population": "9,082,848+",
+    "area": "41,284 km²",
+    "region": "欧洲",
+    "lat": 47,
+    "lng": 8
+  },
+  "AT": {
+    "nameZh": "奥地利",
+    "nameEn": "Austria",
+    "capital": "Vienna",
+    "population": "9,200,931+",
+    "area": "83,871 km²",
+    "region": "欧洲",
+    "lat": 47.33333333,
+    "lng": 13.33333333
+  },
+  "PT": {
+    "nameZh": "葡萄牙",
+    "nameEn": "Portugal",
+    "capital": "Lisbon",
+    "population": "10,749,635+",
+    "area": "92,090 km²",
+    "region": "欧洲",
+    "lat": 39.5,
+    "lng": -8
+  },
+  "IE": {
+    "nameZh": "爱尔兰",
+    "nameEn": "Ireland",
+    "capital": "Dublin",
+    "population": "5,458,600+",
+    "area": "70,273 km²",
+    "region": "欧洲",
+    "lat": 53,
+    "lng": -8
+  },
+  "NZ": {
+    "nameZh": "新西兰",
+    "nameEn": "New Zealand",
+    "capital": "Wellington",
+    "population": "5,324,700+",
+    "area": "268,838 km²",
+    "region": "大洋洲",
+    "lat": -41,
+    "lng": 174
+  },
+  "CL": {
+    "nameZh": "智利",
+    "nameEn": "Chile",
+    "capital": "Santiago",
+    "population": "20,206,953+",
+    "area": "756,102 km²",
+    "region": "美洲",
+    "lat": -30,
+    "lng": -71
+  },
+  "CO": {
+    "nameZh": "哥伦比亚",
+    "nameEn": "Colombia",
+    "capital": "Bogotá",
+    "population": "53,057,212+",
+    "area": "1,141,748 km²",
+    "region": "美洲",
+    "lat": 4,
+    "lng": -72
+  },
+  "PE": {
+    "nameZh": "秘鲁",
+    "nameEn": "Peru",
+    "capital": "Lima",
+    "population": "34,350,244+",
+    "area": "1,285,216 km²",
+    "region": "美洲",
+    "lat": -10,
+    "lng": -76
+  },
+  "VE": {
+    "nameZh": "委内瑞拉",
+    "nameEn": "Venezuela",
+    "capital": "Caracas",
+    "population": "28,517,000+",
+    "area": "916,445 km²",
+    "region": "美洲",
+    "lat": 8,
+    "lng": -66
+  },
+  "NG": {
+    "nameZh": "尼日利亚",
+    "nameEn": "Nigeria",
+    "capital": "Abuja",
+    "population": "223,800,000+",
+    "area": "923,768 km²",
+    "region": "非洲",
+    "lat": 10,
+    "lng": 8
+  },
+  "KE": {
+    "nameZh": "肯尼亚",
+    "nameEn": "Kenya",
+    "capital": "Nairobi",
+    "population": "53,330,978+",
+    "area": "580,367 km²",
+    "region": "非洲",
+    "lat": 1,
+    "lng": 38
+  },
+  "MA": {
+    "nameZh": "摩洛哥",
+    "nameEn": "Morocco",
+    "capital": "Rabat",
+    "population": "36,828,330+",
+    "area": "446,550 km²",
+    "region": "非洲",
+    "lat": 32,
+    "lng": -5
+  },
+  "DZ": {
+    "nameZh": "阿尔及利亚",
+    "nameEn": "Algeria",
+    "capital": "Algiers",
+    "population": "47,400,000+",
+    "area": "2,381,741 km²",
+    "region": "非洲",
+    "lat": 28,
+    "lng": 3
+  },
+  "PK": {
+    "nameZh": "巴基斯坦",
+    "nameEn": "Pakistan",
+    "capital": "Islamabad",
+    "population": "241,499,431+",
+    "area": "796,095 km²",
+    "region": "亚洲",
+    "lat": 30,
+    "lng": 70
+  },
+  "BD": {
+    "nameZh": "孟加拉国",
+    "nameEn": "Bangladesh",
+    "capital": "Dhaka",
+    "population": "169,828,911+",
+    "area": "147,570 km²",
+    "region": "亚洲",
+    "lat": 24,
+    "lng": 90
+  },
+  "PH": {
+    "nameZh": "菲律宾",
+    "nameEn": "Philippines",
+    "capital": "Manila",
+    "population": "114,123,600+",
+    "area": "342,353 km²",
+    "region": "亚洲",
+    "lat": 13,
+    "lng": 122
+  },
+  "MY": {
+    "nameZh": "马来西亚",
+    "nameEn": "Malaysia",
+    "capital": "Kuala Lumpur",
+    "population": "34,231,700+",
+    "area": "330,803 km²",
+    "region": "亚洲",
+    "lat": 2.5,
+    "lng": 112.5
+  },
+  "SG": {
+    "nameZh": "新加坡",
+    "nameEn": "Singapore",
+    "capital": "Singapore",
+    "population": "6,110,200+",
+    "area": "710 km²",
+    "region": "亚洲",
+    "lat": 1.36666666,
+    "lng": 103.8
+  },
+  "IL": {
+    "nameZh": "以色列",
+    "nameEn": "Israel",
+    "capital": "Jerusalem",
+    "population": "10,134,800+",
+    "area": "21,937 km²",
+    "region": "亚洲",
+    "lat": 31.47,
+    "lng": 35.13
+  },
+  "AE": {
+    "nameZh": "阿拉伯联合酋长国",
+    "nameEn": "United Arab Emirates",
+    "capital": "Abu Dhabi",
+    "population": "11,294,243+",
+    "area": "83,600 km²",
+    "region": "亚洲",
+    "lat": 24,
+    "lng": 54
+  }
+}

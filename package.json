@@ -1,25 +1,47 @@
 {
-  "name": "earth-3d-tmp",
+  "name": "earth-3d",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "set \"NODE_OPTIONS=--max-old-space-size=2048\" && next dev -p 3456",
+    "dev:unlimited": "next dev -p 3456",
+    "assets:download": "powershell -ExecutionPolicy Bypass -File ./scripts/download-assets.ps1",
+    "textures:download": "powershell -ExecutionPolicy Bypass -File ./scripts/download-textures.ps1",
+    "geo:download": "powershell -ExecutionPolicy Bypass -File ./scripts/download-geo.ps1",
+    "terrain:download": "node scripts/download-terrain-assets.js",
+    "terrain:prepare": "node scripts/terrain/prepare-terrain.js",
+    "terrain:china": "node scripts/terrain/prepare-terrain.js china",
+    "terrain:all": "node scripts/terrain/prepare-terrain.js all",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
+    "d3-geo": "^3.1.1",
+    "earcut": "^3.0.2",
+    "gsap": "^3.15.0",
     "next": "16.2.2",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "react-globe.gl": "^2.38.0",
+    "three": "^0.183.2",
+    "topojson-client": "^3.1.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/d3-geo": "^3.1.0",
+    "@types/earcut": "^3.0.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.184.1",
+    "@types/topojson-client": "^3.1.5",
+    "adm-zip": "^0.5.17",
     "eslint": "^9",
     "eslint-config-next": "16.2.2",
+    "mapshaper": "^0.6.76",
+    "shapefile": "^0.6.6",
+    "sharp": "^0.34.5",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

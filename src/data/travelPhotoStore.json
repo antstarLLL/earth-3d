@@ -1,0 +1,140 @@
+{
+  "浙江省": {
+    "adcode": "330000",
+    "visited": true,
+    "photoCount": 126,
+    "cityCount": 4,
+    "lastVisit": "2025-10",
+    "cover": "/assets/photos/zhejiang/cover.jpg",
+    "cities": {
+      "杭州市": {
+        "adcode": "330100",
+        "visited": true,
+        "photoCount": 56,
+        "lastVisit": "2025-10",
+        "cover": "/assets/photos/zhejiang/hangzhou/cover.jpg",
+        "photos": [
+          {
+            "url": "/assets/photos/zhejiang/hangzhou/001.jpg",
+            "title": "西湖日落",
+            "date": "2025-10-03",
+            "location": "杭州 · 西湖"
+          },
+          {
+            "url": "/assets/photos/zhejiang/hangzhou/002.jpg",
+            "title": "灵隐秋色",
+            "date": "2025-10-04",
+            "location": "杭州 · 灵隐寺"
+          }
+        ]
+      },
+      "宁波市": {
+        "adcode": "330200",
+        "visited": true,
+        "photoCount": 24,
+        "lastVisit": "2025-10",
+        "cover": "/assets/photos/zhejiang/ningbo/cover.jpg",
+        "photos": [
+          {
+            "url": "/assets/photos/zhejiang/ningbo/001.jpg",
+            "title": "东钱湖晨光",
+            "date": "2025-10-08",
+            "location": "宁波 · 东钱湖"
+          }
+        ]
+      },
+      "温州市": {
+        "adcode": "330300",
+        "visited": false,
+        "photoCount": 0,
+        "lastVisit": null,
+        "cover": null,
+        "photos": []
+      },
+      "舟山市": {
+        "adcode": "330900",
+        "visited": true,
+        "photoCount": 30,
+        "lastVisit": "2025-09",
+        "cover": "/assets/photos/zhejiang/zhoushan/cover.jpg",
+        "photos": []
+      }
+    }
+  },
+  "山东省": {
+    "adcode": "370000",
+    "visited": true,
+    "photoCount": 38,
+    "cityCount": 2,
+    "lastVisit": "2024-08",
+    "cover": "/assets/photos/shandong/cover.jpg",
+    "cities": {
+      "青岛市": {
+        "adcode": "370200",
+        "visited": true,
+        "photoCount": 21,
+        "lastVisit": "2024-08",
+        "cover": "/assets/photos/shandong/qingdao/cover.jpg",
+        "photos": [
+          {
+            "url": "/assets/photos/shandong/qingdao/001.jpg",
+            "title": "栈桥海雾",
+            "date": "2024-08-12",
+            "location": "青岛 · 栈桥"
+          }
+        ]
+      },
+      "济南市": {
+        "adcode": "370100",
+        "visited": true,
+        "photoCount": 17,
+        "lastVisit": "2024-08",
+        "cover": "/assets/photos/shandong/jinan/cover.jpg",
+        "photos": []
+      }
+    }
+  },
+  "广东省": {
+    "adcode": "440000",
+    "visited": true,
+    "photoCount": 62,
+    "cityCount": 3,
+    "lastVisit": "2025-03",
+    "cover": "/assets/photos/guangdong/cover.jpg",
+    "cities": {
+      "广州市": {
+        "adcode": "440100",
+        "visited": true,
+        "photoCount": 26,
+        "lastVisit": "2025-03",
+        "cover": "/assets/photos/guangdong/guangzhou/cover.jpg",
+        "photos": []
+      },
+      "深圳市": {
+        "adcode": "440300",
+        "visited": true,
+        "photoCount": 24,
+        "lastVisit": "2025-03",
+        "cover": "/assets/photos/guangdong/shenzhen/cover.jpg",
+        "photos": []
+      },
+      "珠海市": {
+        "adcode": "440400",
+        "visited": true,
+        "photoCount": 12,
+        "lastVisit": "2025-03",
+        "cover": "/assets/photos/guangdong/zhuhai/cover.jpg",
+        "photos": []
+      }
+    }
+  },
+  "青海省": {
+    "adcode": "630000",
+    "visited": false,
+    "photoCount": 0,
+    "cityCount": 0,
+    "lastVisit": null,
+    "cover": null,
+    "cities": {}
+  }
+}

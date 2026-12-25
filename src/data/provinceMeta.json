@@ -1,0 +1,278 @@
+{
+  "北京市": {
+    "name": "北京市",
+    "capital": "北京",
+    "region": "华北",
+    "population": "约 2180 万",
+    "area": "16,410 km²",
+    "abbr": "京",
+    "gdp": "约 4.38 万亿元",
+    "description": "中国首都，全国政治、文化和国际交往中心。"
+  },
+  "天津市": {
+    "name": "天津市",
+    "capital": "天津",
+    "region": "华北",
+    "population": "约 1360 万",
+    "area": "11,966 km²",
+    "description": "北方重要港口城市和先进制造业基地。"
+  },
+  "河北省": {
+    "name": "河北省",
+    "capital": "石家庄",
+    "region": "华北",
+    "population": "约 7420 万",
+    "area": "188,800 km²",
+    "description": "环绕京津，连接华北与东北的重要省份。"
+  },
+  "山西省": {
+    "name": "山西省",
+    "capital": "太原",
+    "region": "华北",
+    "population": "约 3490 万",
+    "area": "156,700 km²",
+    "description": "能源资源丰富，历史文化遗存众多。"
+  },
+  "内蒙古自治区": {
+    "name": "内蒙古自治区",
+    "capital": "呼和浩特",
+    "region": "华北",
+    "population": "约 2400 万",
+    "area": "1,183,000 km²",
+    "description": "地跨东北华北西北，草原与荒漠景观广阔。"
+  },
+  "辽宁省": {
+    "name": "辽宁省",
+    "capital": "沈阳",
+    "region": "东北",
+    "population": "约 4200 万",
+    "area": "148,000 km²",
+    "description": "东北老工业基地，沿海港口经济活跃。"
+  },
+  "吉林省": {
+    "name": "吉林省",
+    "capital": "长春",
+    "region": "东北",
+    "population": "约 2330 万",
+    "area": "187,400 km²",
+    "description": "汽车与装备制造基础较强，森林资源丰富。"
+  },
+  "黑龙江省": {
+    "name": "黑龙江省",
+    "capital": "哈尔滨",
+    "region": "东北",
+    "population": "约 3090 万",
+    "area": "473,000 km²",
+    "description": "中国最北省份，农业与冰雪经济优势显著。"
+  },
+  "上海市": {
+    "name": "上海市",
+    "capital": "上海",
+    "region": "华东",
+    "population": "约 2480 万",
+    "area": "6,340 km²",
+    "description": "国际经济、金融、贸易和航运中心之一。"
+  },
+  "江苏省": {
+    "name": "江苏省",
+    "capital": "南京",
+    "region": "华东",
+    "population": "约 8520 万",
+    "area": "107,200 km²",
+    "description": "经济总量领先，制造业和服务业发达。"
+  },
+  "浙江省": {
+    "name": "浙江省",
+    "capital": "杭州",
+    "region": "华东",
+    "population": "约 6620 万",
+    "area": "105,500 km²",
+    "abbr": "浙",
+    "gdp": "约 7.77 万亿元",
+    "description": "数字经济和民营经济活跃，沿海开放度高。"
+  },
+  "安徽省": {
+    "name": "安徽省",
+    "capital": "合肥",
+    "region": "华东",
+    "population": "约 6120 万",
+    "area": "140,100 km²",
+    "description": "承东启西，制造业与科创产业持续提升。"
+  },
+  "福建省": {
+    "name": "福建省",
+    "capital": "福州",
+    "region": "华东",
+    "population": "约 4190 万",
+    "area": "124,000 km²",
+    "description": "海洋经济和外向型经济较为突出。"
+  },
+  "江西省": {
+    "name": "江西省",
+    "capital": "南昌",
+    "region": "华东",
+    "population": "约 4510 万",
+    "area": "166,900 km²",
+    "description": "生态资源良好，电子信息与有色产业发展较快。"
+  },
+  "山东省": {
+    "name": "山东省",
+    "capital": "济南",
+    "region": "华东",
+    "population": "约 10100 万",
+    "area": "157,900 km²",
+    "description": "人口和经济大省，海洋与制造产业基础雄厚。"
+  },
+  "河南省": {
+    "name": "河南省",
+    "capital": "郑州",
+    "region": "华中",
+    "population": "约 9870 万",
+    "area": "167,000 km²",
+    "description": "中原核心省份，交通枢纽和农业大省。"
+  },
+  "湖北省": {
+    "name": "湖北省",
+    "capital": "武汉",
+    "region": "华中",
+    "population": "约 5840 万",
+    "area": "185,900 km²",
+    "description": "长江中游重要省份，科教资源集中。"
+  },
+  "湖南省": {
+    "name": "湖南省",
+    "capital": "长沙",
+    "region": "华中",
+    "population": "约 6560 万",
+    "area": "211,800 km²",
+    "description": "工程机械与先进制造产业优势明显。"
+  },
+  "广东省": {
+    "name": "广东省",
+    "capital": "广州",
+    "region": "华南",
+    "population": "约 1.27 亿",
+    "area": "179,700 km²",
+    "description": "中国经济总量领先的省份之一。"
+  },
+  "广西壮族自治区": {
+    "name": "广西壮族自治区",
+    "capital": "南宁",
+    "region": "华南",
+    "population": "约 5030 万",
+    "area": "236,700 km²",
+    "description": "连接西南与东盟的沿边沿海自治区。"
+  },
+  "海南省": {
+    "name": "海南省",
+    "capital": "海口",
+    "region": "华南",
+    "population": "约 1040 万",
+    "area": "35,400 km²",
+    "description": "中国最南端省份，自贸港建设加速推进。"
+  },
+  "重庆市": {
+    "name": "重庆市",
+    "capital": "重庆",
+    "region": "西南",
+    "population": "约 3190 万",
+    "area": "82,400 km²",
+    "description": "长江上游中心城市，山地城市特征鲜明。"
+  },
+  "四川省": {
+    "name": "四川省",
+    "capital": "成都",
+    "region": "西南",
+    "population": "约 8370 万",
+    "area": "486,000 km²",
+    "description": "西部人口大省，电子信息和装备制造发展迅速。"
+  },
+  "贵州省": {
+    "name": "贵州省",
+    "capital": "贵阳",
+    "region": "西南",
+    "population": "约 3860 万",
+    "area": "176,200 km²",
+    "description": "大数据产业与生态旅游发展势头良好。"
+  },
+  "云南省": {
+    "name": "云南省",
+    "capital": "昆明",
+    "region": "西南",
+    "population": "约 4690 万",
+    "area": "394,100 km²",
+    "description": "生物多样性突出，面向南亚东南亚开放。"
+  },
+  "西藏自治区": {
+    "name": "西藏自治区",
+    "capital": "拉萨",
+    "region": "西南",
+    "population": "约 365 万",
+    "area": "1,228,400 km²",
+    "description": "青藏高原核心区域，生态地位重要。"
+  },
+  "陕西省": {
+    "name": "陕西省",
+    "capital": "西安",
+    "region": "西北",
+    "population": "约 3950 万",
+    "area": "205,600 km²",
+    "description": "西北门户省份，科教与军工实力较强。"
+  },
+  "甘肃省": {
+    "name": "甘肃省",
+    "capital": "兰州",
+    "region": "西北",
+    "population": "约 2470 万",
+    "area": "425,800 km²",
+    "description": "丝绸之路重要通道，新能源资源丰富。"
+  },
+  "青海省": {
+    "name": "青海省",
+    "capital": "西宁",
+    "region": "西北",
+    "population": "约 595 万",
+    "area": "722,300 km²",
+    "description": "三江源所在区域，生态屏障作用突出。"
+  },
+  "宁夏回族自治区": {
+    "name": "宁夏回族自治区",
+    "capital": "银川",
+    "region": "西北",
+    "population": "约 730 万",
+    "area": "66,400 km²",
+    "description": "黄河沿线重要地区，能源化工产业基础较好。"
+  },
+  "新疆维吾尔自治区": {
+    "name": "新疆维吾尔自治区",
+    "capital": "乌鲁木齐",
+    "region": "西北",
+    "population": "约 2590 万",
+    "area": "1,664,900 km²",
+    "description": "中国面积最大的省级行政区，资源禀赋丰富。"
+  },
+  "台湾省": {
+    "name": "台湾省",
+    "capital": "台北",
+    "region": "华东",
+    "population": "约 2340 万",
+    "area": "36,000 km²",
+    "description": "位于中国东南沿海的海岛地区。"
+  },
+  "香港特别行政区": {
+    "name": "香港特别行政区",
+    "capital": "香港",
+    "region": "华南",
+    "population": "约 750 万",
+    "area": "1,106 km²",
+    "description": "国际金融、航运和贸易中心之一。"
+  },
+  "澳门特别行政区": {
+    "name": "澳门特别行政区",
+    "capital": "澳门",
+    "region": "华南",
+    "population": "约 68 万",
+    "area": "33 km²",
+    "description": "粤港澳大湾区重要城市，旅游与会展业发达。"
+  }
+}

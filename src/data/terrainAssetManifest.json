@@ -1,0 +1,50 @@
+{
+  "china": {
+    "height": "/assets/terrain/china/china_height.png",
+    "hillshade": "/assets/terrain/china/china_hillshade.png",
+    "relief": "/assets/terrain/china/china_relief.jpg",
+    "contours": "/assets/terrain/china/china_contours.geojson",
+    "rivers": "/assets/hydro/china_rivers.geojson",
+    "lakes": "/assets/hydro/china_lakes.geojson"
+  },
+  "330000": {
+    "height": "/assets/terrain/provinces/330000_height.png",
+    "hillshade": "/assets/terrain/provinces/330000_hillshade.png",
+    "relief": "/assets/terrain/provinces/330000_relief.jpg",
+    "contours": "/assets/terrain/provinces/330000_contours.geojson",
+    "rivers": "/assets/hydro/provinces/330000_rivers.geojson",
+    "lakes": "/assets/hydro/provinces/330000_lakes.geojson"
+  },
+  "370000": {
+    "height": "/assets/terrain/provinces/370000_height.png",
+    "hillshade": "/assets/terrain/provinces/370000_hillshade.png",
+    "relief": "/assets/terrain/provinces/370000_relief.jpg",
+    "contours": "/assets/terrain/provinces/370000_contours.geojson",
+    "rivers": "/assets/hydro/provinces/370000_rivers.geojson",
+    "lakes": "/assets/hydro/provinces/370000_lakes.geojson"
+  },
+  "440000": {
+    "height": "/assets/terrain/provinces/440000_height.png",
+    "hillshade": "/assets/terrain/provinces/440000_hillshade.png",
+    "relief": "/assets/terrain/provinces/440000_relief.jpg",
+    "contours": "/assets/terrain/provinces/440000_contours.geojson",
+    "rivers": "/assets/hydro/provinces/440000_rivers.geojson",
+    "lakes": "/assets/hydro/provinces/440000_lakes.geojson"
+  },
+  "510000": {
+    "height": "/assets/terrain/provinces/510000_height.png",
+    "hillshade": "/assets/terrain/provinces/510000_hillshade.png",
+    "relief": "/assets/terrain/provinces/510000_relief.jpg",
+    "contours": "/assets/terrain/provinces/510000_contours.geojson",
+    "rivers": "/assets/hydro/provinces/510000_rivers.geojson",
+    "lakes": "/assets/hydro/provinces/510000_lakes.geojson"
+  },
+  "530000": {
+    "height": "/assets/terrain/provinces/530000_height.png",
+    "hillshade": "/assets/terrain/provinces/530000_hillshade.png",
+    "relief": "/assets/terrain/provinces/530000_relief.jpg",
+    "contours": "/assets/terrain/provinces/530000_contours.geojson",
+    "rivers": "/assets/hydro/provinces/530000_rivers.geojson",
+    "lakes": "/assets/hydro/provinces/530000_lakes.geojson"
+  }
+}
