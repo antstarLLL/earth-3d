@@ -218,6 +218,47 @@ node scripts/terrain/prepare-flight.mjs --fetch --north
 - **模拟范围**　`windField.ts` 在采样点绘制指向下风处的箭头。所选点为金色，静风、风向不定和缺报点不画箭头。全景的光照、云层、雨雪和龙须受所选地点数据影响，其他采样点仅显示风向。不同机场的报文时间可能不同。
 - **接口与降级**　`src/app/api/weather/route.ts` 按 `src/data/weatherCities.json` 的固定坐标和机场代码批量请求，不读取用户位置或照片。单个服务进程合并并发请求，快照缓存 10 分钟。任一来源不可用时保留另一来源。验收时切换城市与预报时段，核对时间、风向与雨雪。阻断 `/api/weather` 后，刷新失败应保留已有快照，首次加载失败应仍能操作本地模拟和游龙。
 
+## 第三阶段 · 地图 MCP 与 AI 沙盘联动
+
+目标是将「天枢」从纯展示型 3D 地图升级为**可读取真实地理/路线/POI 数据、且可被 AI 客户端一句话操控的智能旅行沙盘**。遵循统一原则：外部地图 Key 仅在服务端环境变量（如 `AMAP_MAPS_API_KEY`）读取，前端不暴露密钥；断网或未配置 Key 时保留本地 GeoJSON / 城市坐标与演示轨迹兜底。
+
+| 顺序 | 方向 | 定位 | 核心能力 |
+| --- | --- | --- | --- |
+| 8 | 方向一 · 外部地图 MCP / 真实数据接入 | Consumer | 真实路径规划（驾车/步行/骑行/公共交通 polyline）、周边景点/美食 POI 检索、精准地理/逆地理编码；在 3D 中国版图渲染贴合地形的发光轨迹与站点光柱 |
+| 9 | 方向二 · 天枢自有 MCP Server | Provider | 对外暴露标准 MCP Tools（`fly_to_place`、`set_scene`、`highlight_footprints`、`plan_trip_route`、`search_travel_archive`、`open_travel_film`），让 Claude / Gemini / Cursor / Codex 等客户端直接驱动 3D 地图 |
+| 10 | 方向三 · 双向联动 AI 行程沙盘 | Orchestration | 一句话行程规划 + 3D 沙盘预演：先调用高德/百度/腾讯地图 MCP 查真实景点、车程、海拔与天气，再调用天枢 MCP 自动落点绘制发光公路轨迹、匹配季节光照并启动御龙视角预演 |
+
+### 8. 方向一 · 外部地图 MCP / 真实地图数据接入
+
+- **服务端代理与降级**：新建 `src/app/api/map/route/route.ts`（路径规划）、`src/app/api/map/poi/route.ts`（景点/美食 POI 搜索）和 `src/app/api/map/geocode/route.ts`（地理/逆地理编码）。配置 `AMAP_MAPS_API_KEY` 后直连高德 Web 服务 / MCP 等价接口并返回 GCJ-02 转 WGS-84 坐标；未配置 Key 或请求失败时自动降级到本地城市坐标（`src/data/cityCentres.json`）+ 平滑大圆插值轨迹与精选地标/风物推荐，并在界面明确标注「高德实时数据」或「本地演示轨迹」。
+- **3D 发光路线与站点层**：在 `ChinaMapScene.tsx` 中新增 `src/utils/tripRouteLayer.ts`，支持将多段真实路径 polyline 投影并贴合至 3D 版图高程，渲染流动鎏金/青玉光带、起终点及途经站点光柱。
+- **行程沙盘面板**：在左上角工具菜单或导航入口打开「路线规划」，选择出发地、途经点与目的地（及出行方式），一键生成路线并飞向视野中心，查看里程、耗时、沿途推荐景点/美食，支持清除或一键联动游龙巡游。
+
+### 9. 方向二 · 天枢自有 MCP Server
+
+- **已落地**零依赖标准 stdio MCP Server：[scripts/mcp-server.mjs](scripts/mcp-server.mjs)（`JSON-RPC 2.0`，支持 `initialize`、`tools/list`、`tools/call`）。
+- 暴露 6 个工具：`plan_trip_route`、`search_pois`、`geocode_place`、`get_weather_snapshot`、`list_china_provinces`、`send_scene_command`。
+- 任意支持 MCP 的客户端（Claude Desktop / Cursor / Codex / Gemini 等）可直接配置：
+
+```json
+{
+  "mcpServers": {
+    "tiangshu-earth-3d": {
+      "command": "node",
+      "args": ["scripts/mcp-server.mjs"],
+      "env": { "TIANGSHU_BASE_URL": "http://localhost:3456" }
+    }
+  }
+}
+```
+
+- 自检命令：`node scripts/mcp-server.mjs --self-test`。
+
+### 10. 方向三 · 外部地图 MCP 与天枢 MCP 双向联动
+
+- **已落地**轻量实时指令总线：`src/app/api/mcp/command/route.ts`（`GET` / `POST` 内存队列）与 `src/app/page.tsx` 中的监听桥接。
+- 外部 AI 调用 `plan_trip_route`（默认 `showOnMap: true`）或 `send_scene_command`（`open_trip_planner` / `plan_route` / `clear_route` / `set_season` / `open_film`）时，可实时驱动已打开的天枢 3D 地图标签页落点绘制发光轨迹并同步切换季节与弹窗。
+
 ## 画质与资源释放
 
 - 全国和城市地图使用 `adaptiveResolution.ts` 根据持续帧耗时调整离屏渲染分辨率。连续两个 1.2 秒窗口均慢于每帧 31 毫秒时下调一档，连续五个窗口均快于每帧 19 毫秒时再上调。电影预览和导出使用固定画幅，界面文字独立渲染。

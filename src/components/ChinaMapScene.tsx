@@ -50,10 +50,9 @@ import {
   createChinaRiversAndAura,
   type ChinaRiversAndAuraHandle,
 } from "@/utils/chinaMajorRivers";
-import {
-  createChinaDragonLayer,
-  type ChinaDragonLayerHandle,
-} from "@/utils/chinaDragonLayer";
+import { createChinaDragonLayer, type ChinaDragonLayerHandle } from "@/utils/chinaDragonLayer";
+import { createTripRouteLayer, type TripRouteLayerHandle } from "@/utils/tripRouteLayer";
+import type { TripRouteResult } from "@/lib/mapProvider";
 import { parseJpegExifGps } from "@/utils/exifGpsParser";
 import { animateGroupVisibility, setGroupOpacity } from "@/utils/transitionManager";
 import {
@@ -183,6 +182,7 @@ type ChinaMapSceneProps = {
   scenicTourActive?: boolean;
   filmOpen: boolean;
   onCloseFilm: () => void;
+  tripRoute?: TripRouteResult | null;
   lightRoute: string[] | null;
   travelReplayActive?: boolean;
   onStopScenicTour?: () => void;
@@ -307,7 +307,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       onFlightChange,
       scenicTourActive = false,
       filmOpen, onCloseFilm,
-      lightRoute, travelReplayActive = false,
+      lightRoute, tripRoute = null, travelReplayActive = false,
       onStopScenicTour,
       onStopTravelReplay,
       onActiveTotemChange,
@@ -347,6 +347,12 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
     const chinaMaskRef = useRef<GeoJsonRasterMask | null>(null);
     const riversAndAuraRef = useRef<ChinaRiversAndAuraHandle | null>(null);
     const dragonLayerRef = useRef<ChinaDragonLayerHandle | null>(null);
+    const tripRouteLayerRef = useRef<TripRouteLayerHandle | null>(null);
+    const tripRouteDataRef = useRef<TripRouteResult | null>(tripRoute);
+    useEffect(() => {
+      tripRouteDataRef.current = tripRoute;
+      tripRouteLayerRef.current?.setRoute(tripRoute);
+    }, [tripRoute]);
     const customPinGroupRef = useRef<THREE.Group | null>(null);
     const provinceTopShadersRef = useRef<THREE.ShaderMaterial[]>([]);
     const totemModeRef = useRef<TotemDisplayMode>(totemMode);
@@ -1998,6 +2004,14 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       dragonLayerRef.current = dragonLayer;
       scene.add(dragonLayer.group);
 
+      // 3D glowing trip route layer (external map MCP / local fallback)
+      // Mount directly on `scene` (like dragonLayer) so `chinaMapGroupRef.current.clear()`
+      // during GeoJSON reload never detaches it.
+      const tripRouteLayer = createTripRouteLayer();
+      tripRouteLayerRef.current = tripRouteLayer;
+      if (tripRouteDataRef.current) tripRouteLayer.setRoute(tripRouteDataRef.current);
+      scene.add(tripRouteLayer.group);
+
       // Group holding user-dropped local EXIF GPS memory beacons
       const customPinGroup = new THREE.Group();
       customPinGroup.name = "exif-custom-pins";
@@ -2113,6 +2127,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           riversAndAuraRef.current?.update(timeSec);
           dragonTime += dt;
           dragonLayer.update(dragonTime, null, tour, !!visiting);
+          tripRouteLayerRef.current?.update(timeSec);
           updateLandmarks(timeSec, !!flight);
           const topShaders = provinceTopShadersRef.current;
           for (let i = 0; i < topShaders.length; i += 1) {
@@ -2208,6 +2223,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         totemLayerRef.current = null;
         riversAndAuraRef.current = null;
         dragonLayerRef.current = null;
+        tripRouteLayerRef.current?.dispose();
+        tripRouteLayerRef.current = null;
         topoDataMapRef.current = null;
         chinaMaskRef.current = null;
         provinceTopShadersRef.current = [];

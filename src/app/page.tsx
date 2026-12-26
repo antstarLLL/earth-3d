@@ -12,6 +12,8 @@ import type {
 } from "@/components/GlobeScene";
 import MapDisplayModeToggle from "@/components/MapDisplayModeToggle";
 import SkyControls from "@/components/SkyControls";
+import TripPlannerPanel from "@/components/TripPlannerPanel";
+import type { TripRouteResult } from "@/lib/mapProvider";
 import { originalSky } from "@/utils/mapAtmosphere";
 import SeasonPicker, { type MapSeason } from "@/components/SeasonPicker";
 import QuickJumpBar from "@/components/QuickJumpBar";
@@ -77,6 +79,56 @@ export default function Home() {
   const [flying, setFlying] = useState(false);
   const [scenicTourActive, setScenicTourActive] = useState(false);
   const [filmOpen, setFilmOpen] = useState(false);
+  const [tripPlannerOpen, setTripPlannerOpen] = useState(false);
+  const [tripRoute, setTripRoute] = useState<TripRouteResult | null>(null);
+  const mcpLastIdRef = useRef(0);
+
+  // Lightweight live MCP command bridge (Direction 3):
+  // listens to /api/mcp/command so external AI clients running scripts/mcp-server.mjs
+  // can steer the open 3D map tab in real time.
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/mcp/command?since=${mcpLastIdRef.current}`, { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          latestId?: number;
+          commands?: Array<{ id: number; type: string; payload?: Record<string, unknown> }>;
+        };
+        if (typeof data.latestId === "number" && mcpLastIdRef.current === 0) {
+          mcpLastIdRef.current = data.latestId;
+          return;
+        }
+        for (const cmd of data.commands ?? []) {
+          mcpLastIdRef.current = Math.max(mcpLastIdRef.current, cmd.id);
+          if (cmd.type === "open_trip_planner") {
+            setTripPlannerOpen(true);
+          } else if (cmd.type === "clear_route") {
+            setTripRoute(null);
+          } else if (cmd.type === "plan_route" && cmd.payload?.route) {
+            setTripRoute(cmd.payload.route as TripRouteResult);
+            setTripPlannerOpen(true);
+          } else if (cmd.type === "open_film") {
+            setFilmOpen(true);
+          } else if (
+            cmd.type === "set_season" &&
+            typeof cmd.payload?.season === "string" &&
+            ["original", "spring", "summer", "autumn", "winter"].includes(cmd.payload.season)
+          ) {
+            setSeason(cmd.payload.season as MapSeason);
+          }
+        }
+      } catch {
+        // Ignore transient offline polls silently
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 2500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
   const [travelReplayActive, setTravelReplayActive] = useState(false);
   const [sky, setSky] = useState(originalSky);
   const [utcHourOffset, setUtcHourOffset] = useState(0);
@@ -445,6 +497,7 @@ export default function Home() {
           travelReplayActive={travelReplayActive}
           filmOpen={filmOpen}
           onCloseFilm={() => setFilmOpen(false)}
+          tripRoute={tripRoute}
           onStopScenicTour={() => setScenicTourActive(false)}
           onStopTravelReplay={() => setTravelReplayActive(false)}
           onActiveTotemChange={setActiveTotem}
@@ -517,6 +570,16 @@ export default function Home() {
                 <button aria-expanded={journal} aria-label="我的足迹" title="我的足迹" onClick={toggleJournal}>
                   <AtlasIcon name="route" /><span>我的足迹</span>
                 </button>
+                {appMode === "china" && (
+                  <button
+                    aria-expanded={tripPlannerOpen}
+                    aria-label="路线规划"
+                    title="路线规划（高德 MCP / 本地轨迹）"
+                    onClick={() => setTripPlannerOpen((prev) => !prev)}
+                  >
+                    <AtlasIcon name="compass" /><span>路线规划</span>
+                  </button>
+                )}
                 <button aria-label="回忆电影" title="回忆电影" onClick={() => void openInChina("film")}>
                   <AtlasIcon name="film" /><span>回忆电影</span>
                 </button>
@@ -526,6 +589,14 @@ export default function Home() {
                 </button>
               </div>
             </header>
+            {appMode === "china" && (
+              <TripPlannerPanel
+                open={tripPlannerOpen}
+                activeRoute={tripRoute}
+                onClose={() => setTripPlannerOpen(false)}
+                onRouteChange={setTripRoute}
+              />
+            )}
             {!playing && <nav className="atlas-rail" aria-label="地图工具">
               {isMapMode && <>
                 <button aria-label="图层" title="图层" data-panel="layers"
