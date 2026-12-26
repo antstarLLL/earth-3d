@@ -503,7 +503,7 @@ varying vec2 vQ;
           float groove = (1.0 - open) * (1.0 - kB) + (1.0 - plh) * kB;
           float wave = 0.55 + 0.45 * sin(vUv.x * 0.22 + uTime * 5.5);
 #ifdef DL_LEG
-          const float gk = 0.14;                                                                                        // a leg's "along" is not metres behind the head: at full glow every groove lit up, a net over the leg
+          const float gk = 0.34;                                                                                        // crisp micro-scale rim definition matching the body armor
 #else
           const float gk = 1.0;
 #endif
@@ -557,15 +557,15 @@ varying vec2 vQ;
   function sculpt() {
     if (share.sc) return share.sc;
     const { SU, SUB, U, sph, ell, cone, lock, rot, bound } = SD, ab = f => (x, y, z) => f(x < 0 ? -x : x, y, z);
-    const brow = lock([0.18, 0.50, 1.20], [0.73, 1.04, 0.62], [1.21, 0.96, -0.56], 0.20, 0.09);                       // overhangs the eye
-    const crest = lock([0.60, 0.84, 0.35], [0.56, 0.98, -0.20], [0.50, 0.82, -0.85], 0.15, 0.19);                     // brow -> antler base
-    const ridge = bound(SU(0.05, cone(0, 0.45, 0.92, 0, 0.24, 2.32, 0.15, 0.11), sph(0, 0.58, 1.02, 0.125), sph(0, 0.53, 1.33, 0.115), sph(0, 0.47, 1.63, 0.105), sph(0, 0.41, 1.91, 0.095), sph(0, 0.36, 2.17, 0.085)), 0, 0.42, 1.6, 0.98);
-    const zyg = lock([0.56, 0.02, 1.30], [1.08, 0.04, 0.48], [1.19, 0.04, -0.62], 0.16, 0.23);                       // cheekbone
-    const orbit = sph(EYE[0] - GAZE[0] * 0.12, EYE[1] - GAZE[1] * 0.12, EYE[2] - GAZE[2] * 0.12, 0.31);
-    const mound = ell(NOS[0], NOS[1] - 0.02, NOS[2] - 0.10, 0.21, 0.18, 0.24);
-    const nostril = rot(ell(NOS[0] + 0.05, NOS[1], NOS[2] + 0.05, 0.079, 0.096, 0.15), 0, 0.6, 0, NOS[0], NOS[1], NOS[2]);
+    const brow = lock([0.18, 0.52, 1.22], [0.74, 1.12, 0.62], [1.24, 1.00, -0.58], 0.215, 0.095);                    // sharper regal brow overhanging the eye
+    const crest = lock([0.58, 0.88, 0.38], [0.54, 1.04, -0.20], [0.50, 0.86, -0.85], 0.16, 0.20);                     // brow -> antler base
+    const ridge = bound(SU(0.04, cone(0, 0.48, 0.82, 0, 0.24, 2.40, 0.155, 0.105), sph(0, 0.62, 0.86, 0.12), sph(0, 0.58, 1.12, 0.125), sph(0, 0.53, 1.40, 0.115), sph(0, 0.47, 1.68, 0.108), sph(0, 0.41, 1.96, 0.098), sph(0, 0.35, 2.22, 0.088), sph(0, 0.28, 2.46, 0.072)), 0, 0.42, 1.6, 1.04);
+    const zyg = lock([0.56, 0.02, 1.32], [1.14, 0.05, 0.46], [1.24, 0.05, -0.64], 0.17, 0.24);                        // sculpted cheekbone sweep
+    const orbit = sph(EYE[0] - GAZE[0] * 0.12, EYE[1] - GAZE[1] * 0.12, EYE[2] - GAZE[2] * 0.12, 0.315);
+    const mound = ell(NOS[0], NOS[1] - 0.015, NOS[2] - 0.10, 0.22, 0.19, 0.25);
+    const nostril = rot(ell(NOS[0] + 0.05, NOS[1], NOS[2] + 0.05, 0.084, 0.102, 0.158), 0, 0.6, 0, NOS[0], NOS[1], NOS[2]);
     const core = SU(0.22, ell(0, 0.10, -0.55, 1.00, 0.80, 1.18), sy(cone(0, -0.03, 0.15, 0, -0.12, 2.50, 0.74, 0.38), 0.80, -0.08), ell(0, 0.03, 2.72, 0.415, 0.26, 0.34),
-      cone(0.50, -0.26, 0.15, 0.27, -0.33, 2.45, 0.22, 0.14), ell(0, -0.22, 2.60, 0.41, 0.23, 0.31), ell(0.84, -0.12, -0.25, 0.40, 0.48, 0.75));
+      cone(0.50, -0.26, 0.15, 0.27, -0.33, 2.45, 0.22, 0.14), ell(0, -0.22, 2.60, 0.41, 0.23, 0.31), ell(0.84, -0.12, -0.25, 0.40, 0.48, 0.75), sph(0.41, -0.08, 2.48, 0.125));
     let up = SU(0.045, SU(0.10, core, brow, crest, zyg, orbit, mound), ridge);
     up = SUB(up, sph(EYE[0], EYE[1], EYE[2], RS), 0.03);
     up = SUB(up, nostril, 0.03);
@@ -742,9 +742,9 @@ varying vec2 vQ;
           float arc = vUv.x * 4.2 + 0.45 * sin(a * 3.0 + vUv.x);
           float band = (1.0 - smoothstep(0.08, 0.32, abs(cos(arc) - 0.56)))
                      * (1.0 - smoothstep(0.32, 1.55, fwidth(arc)));
-          dlH = 0.00048 * rings + 0.00036 * flute + 0.00064 * band;
-          diffuseColor.rgb *= 0.84 + 0.13 * rings + 0.10 * flute;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(2.15, 1.24, 0.35), 0.8 * band);
+          dlH = 0.00062 * rings + 0.00046 * flute + 0.00080 * band;
+          diffuseColor.rgb *= 0.80 + 0.16 * rings + 0.13 * flute;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(2.35, 1.38, 0.40), 0.90 * band);
           totalEmissiveRadiance *= diffuseColor.rgb; }`);
       s.f('#include <normal_fragment_maps>', BUMP);
       // Subpixel antler tips can overshoot the gold range at grazing angles.
@@ -767,17 +767,17 @@ varying vec2 vQ;
           vec3 rd = refract(-V, n, 0.75); vec2 ip = n.xy; if (n.z > ZI && rd.z < -0.05) ip += rd.xy * ((n.z - ZI) / -rd.z);
           float r = length(ip) / RI, a = atan(ip.y, ip.x);
           float fib = mix(0.5 + 0.5 * sin(a * 31.0 + 2.5 * sin(a * 5.0 + r * 4.0)), vnoise(vec2(a * 14.0, r * 3.0)), 0.5);
-          vec3 iris = mix(uEye1, uEye0, smoothstep(0.18, 0.92, r)) * (0.50 + 0.80 * fib);
-          iris = mix(iris, uEye2, (1.0 - smoothstep(0.0, 0.15, abs(r - 0.36))) * 0.50);
-          iris *= 1.0 - 0.88 * smoothstep(0.78, 1.0, r);
-          float py = ip.y / 0.54, hw = mix(0.135, 0.048, uSlit) * sqrt(max(0.0, 1.0 - py * py)), pup = (1.0 - smoothstep(hw, hw + 0.03, abs(ip.x))) * step(abs(py), 1.0);
+          vec3 iris = mix(uEye1, uEye0, smoothstep(0.16, 0.90, r)) * (0.58 + 0.88 * fib);
+          iris = mix(iris, uEye2, (1.0 - smoothstep(0.0, 0.13, abs(r - 0.34))) * 0.72);
+          iris *= 1.0 - 0.90 * smoothstep(0.76, 1.0, r);
+          float py = ip.y / 0.56, hw = mix(0.132, 0.044, uSlit) * sqrt(max(0.0, 1.0 - py * py)), pup = (1.0 - smoothstep(hw, hw + 0.026, abs(ip.x))) * step(abs(py), 1.0);
           float isIris = 1.0 - smoothstep(0.96, 1.04, r);
-          vec3 alb = mix(uSclera * (0.55 + 0.6 * vnoise(n.xy * 9.0)), iris, isIris) * (1.0 - pup);
-          float sock = smoothstep(0.0, 0.55, n.z) * mix(0.45, 1.0, smoothstep(0.70, -0.15, n.y));
-          vec3 c = alb * (vec3(2.6, 1.45, 0.78) * sunK * max(dot(N, SUN_DIR), 0.0) + vec3(0.34, 0.25, 0.38) + uStorm * max(dot(N, uStormDir), 0.0)) * sock;
-          c += iris * isIris * (1.0 - pup) * (0.45 + 1.5 * uGlow) * (0.4 + 0.6 * sock) + uEye1 * (1.0 - smoothstep(hw, hw + 0.22, abs(ip.x))) * isIris * (1.0 - pup) * 0.9 * uGlow;
+          vec3 alb = mix(uSclera * (0.50 + 0.55 * vnoise(n.xy * 9.0)), iris, isIris) * (1.0 - pup);
+          float sock = smoothstep(0.0, 0.52, n.z) * mix(0.48, 1.0, smoothstep(0.70, -0.15, n.y));
+          vec3 c = alb * (vec3(2.8, 1.55, 0.82) * sunK * max(dot(N, SUN_DIR), 0.0) + vec3(0.36, 0.28, 0.40) + uStorm * max(dot(N, uStormDir), 0.0)) * sock;
+          c += iris * isIris * (1.0 - pup) * (0.62 + 1.65 * uGlow) * (0.45 + 0.55 * sock) + uEye2 * (1.0 - smoothstep(hw, hw + 0.20, abs(ip.x))) * isIris * (1.0 - pup) * 0.85 * (0.35 + uGlow);
           vec3 R = reflect(-Vw, N); float F = 0.04 + 0.96 * pow(1.0 - max(dot(N, Vw), 0.0), 5.0);
-          float s1 = pow(max(dot(N, normalize(SUN_DIR + Vw)), 0.0), 320.0) * 3.2, s2 = pow(max(dot(N, normalize(normalize(vec3(-0.35, 0.86, 0.36)) + Vw)), 0.0), 70.0) * 2.4;
+          float s1 = pow(max(dot(N, normalize(SUN_DIR + Vw)), 0.0), 340.0) * 3.8, s2 = pow(max(dot(N, normalize(normalize(vec3(-0.35, 0.86, 0.36)) + Vw)), 0.0), 75.0) * 2.8;
           c += (vec3(1.0, 0.64, 0.38) * sunK * s1 + vec3(0.52, 0.50, 0.80) * s2) * sock
              + mix(vec3(0.50, 0.16, 0.20), vec3(0.20, 0.16, 0.42), smoothstep(0.0, 0.7, R.y)) * (0.10 + 1.2 * F) * smoothstep(-0.2, 0.3, R.y) * sock;
           // Keep the pupil legible under the map's bloom pass.
@@ -924,7 +924,7 @@ varying vec2 vQ;
       wetAge: { value: new Float32Array(NW).fill(99) }, wetK: { value: 0 }, wetH: { value: new THREE.Vector2() }, legW: { value: new THREE.Vector4() }, legP0: { value: new THREE.Vector3() }, legP1: { value: new THREE.Vector3() },
       wetMH: { value: new THREE.Vector3() }, wetMB: { value: new THREE.Vector3() } }, mats = [];
     const SC = sculpt();
-    const bodyMat = scaleMat('body', 44, 1 / 0.56, 0.56, pal, U), headMat = scaleMat('head', 30, 30 / 6.85, 0.38, pal, U), legMat = scaleMat('leg', 16, 16 / 6.85, 0.44, pal, U);
+    const bodyMat = scaleMat('body', 44, 1 / 0.56, 0.56, pal, U), headMat = scaleMat('head', 44, 44 / 6.85, 0.36, pal, U), legMat = scaleMat('leg', 32, 32 / 6.85, 0.42, pal, U);
     const ivoryMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.2, emissive: new THREE.Color(pal.ivoryEmis[0], pal.ivoryEmis[1], pal.ivoryEmis[2]) }); ivoryMat.envMapIntensity = pal.env;
     const antlerMat = hornMat(pal), finMat = frillMat(pal), mane = maneMat(pal, U, false), maneH = maneMat(pal, U, true);   // the dorsal crest (clumps placed by the motion side) and the head's own mane
     const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.0, side: THREE.DoubleSide, emissive: new THREE.Color(0, 0, 0) }); skinMat.envMapIntensity = pal.env;   // lids, frills, tongue
@@ -935,12 +935,13 @@ varying vec2 vQ;
       const pe = (ax / 0.46) ** 2 + ((y + 0.42) / 0.27) ** 2 + ((z - 0.90) / 1.62) ** 2;
       const inMouth = (ny < -0.5 && lip < 0.07 && z > -0.72) || pe < 1.04;
       const gold = Math.min(SC.brow(ax, y, z), SC.ridge(ax, y, z), SC.crest(ax, y, z)), sh = clamp(1 - sm(-0.03, 0.09, Math.min(gold, SC.zyg(ax, y, z))));   // the raised shield plates
-      mixc(pal.body, pal.deep, sm(0.40, 0.95, y) * 0.7, o); mix3(o, pal.crest, clamp(1 - sm(-0.04, 0.07, gold)) * 0.70); o[7] = sh;
+      mixc(pal.body, pal.deep, sm(0.38, 0.94, y) * 0.74, o); mix3(o, pal.crest, clamp(1 - sm(-0.04, 0.075, gold)) * 0.88); o[7] = sh;
       if (ny < -0.25 && z < -0.5) { const b = sm(-0.25, -0.7, ny); mix3(o, pal.belly, b); o[3] = b; }
       const skin = Math.max(sm(2.78, 2.98, z), 0.9 * sm(0.25, 0.13, Math.hypot(ax - NOS[0], y - NOS[1], z - NOS[2])), sm(0.12, 0.03, lip) * sm(-0.80, -0.55, z), sm(0.33, 0.25, dE)) * (1 - o[3]);
       mix3(o, pal.skin, skin); o[6] = skin; o[7] *= 1 - skin;
-      if (nh < 0.04) mix3(o, pal.pit, sm(0.04, -0.015, nh));
-      if (dE < RS + 0.006) mix3(o, pal.pit, 0.8);
+      if (lip < 0.095 && lip > 0.02 && z > -0.35 && !inMouth) mix3(o, pal.crest, 0.42 * sm(0.095, 0.045, lip));
+      if (nh < 0.048) mix3(o, pal.pit, sm(0.048, -0.012, nh));
+      if (dE < RS + 0.012) mix3(o, pal.pit, 0.94);
       if (inMouth) { const tl = Math.abs(ax - (z > UF[0] ? UF[1] * Math.sqrt(Math.max(0, 1 - ((z - UF[0]) / UF[2]) ** 2)) : xU(z))); mixc(pal.mouth, pal.gum, sm(0.16, 0.04, tl) * sm(0.10, 0.0, lip), o); o[3] = 0; o[4] = 1; o[6] = 0; o[7] = 0; }
       o[8] = sm(0.36, 0.04, lip) * sm(0.45, 1.3, z) * (1 - 0.55 * sm(2.5, 2.95, z));
       o[9] = sm(0.20, -0.02, SC.brow(ax, y, z));
@@ -977,10 +978,10 @@ varying vec2 vQ;
       tgPos.needsUpdate = true; tgNor.needsUpdate = true;
     }
     // eyes: ball, upper lid (blinks, squints), lower lid, all inside the sculpted socket
-    const eyeM = eyeMat(pal, U), lidCol = (c, t, o) => { mixc(pal.lid, pal.pit, t * 0.85, o); if (c) { o[0] *= 0.74; o[1] *= 0.74; o[2] *= 0.74; } }, gLidU = toned(lidShared(1), lidCol), gLidL = toned(lidShared(-1), lidCol), lids = [];
+    const eyeM = eyeMat(pal, U), lidCol = (c, t, o) => { mixc(pal.lid, pal.pit, t * 0.85, o); if (c) { o[0] *= 0.74; o[1] *= 0.74; o[2] *= 0.74; } }, gLidU = toned(lidShared(1), lidCol), gLidL = toned(lidShared(-1), lidCol), lids = [], eyeBalls = [];
     if (!share.eye) share.eye = new THREE.SphereGeometry(RE * HS, 28, 20);
     for (const sgn of [-1, 1]) { const eg = new THREE.Group(); eg.position.set(sgn * EYE[0] * HS, EYE[1] * HS, EYE[2] * HS); eg.lookAt(eg.position.clone().add(new THREE.Vector3(sgn * GAZE[0], GAZE[1], GAZE[2])));
-      const ball = new THREE.Mesh(share.eye, eyeM), lu = mk(gLidU, skinMat), ll = mk(gLidL, skinMat); ball.frustumCulled = false; lu.castShadow = ll.castShadow = false; eg.add(ball, lu, ll); group.add(eg); lids.push(lu, ll); }
+      const ball = new THREE.Mesh(share.eye, eyeM), lu = mk(gLidU, skinMat), ll = mk(gLidL, skinMat); ball.frustumCulled = false; lu.castShadow = ll.castShadow = false; eg.add(ball, lu, ll); group.add(eg); lids.push(lu, ll); eyeBalls.push(ball); }
     // throat glow (black until the breath)
     if (!share.throat) share.throat = new THREE.SphereGeometry(0.23 * HS, 14, 10);
     const throat = new THREE.Mesh(share.throat, new THREE.MeshBasicMaterial({ color: new THREE.Color(0, 0, 0), fog: false })); throat.position.set(0, -0.41 * HS, -0.70 * HS); group.add(throat);
@@ -998,13 +999,13 @@ varying vec2 vQ;
       for (let i = 0; i < n; i++) { const a = lerp(-0.80, Math.PI + 0.80, (i + r()) / n), ad = a + 0.22 * Math.sin(a * 7 + zz * 9), c = Math.cos(a), s = Math.sin(a);
         tuft(hl, c * 0.99 * rr, 0.10 + s * 0.79 * rr, zz, Math.cos(ad) * 0.60, Math.sin(ad) * 0.48 + 0.10, -0.66, lerp(l0, l1, r()) * (0.75 + 0.35 * Math.max(0, s)), (0.75 + r() * 0.7) * (zz > -0.6 ? 0.6 : 1)); } }
     for (const sgn of [-1, 1]) {
-      for (let i = 0; i < 16; i++) tuft(hl, sgn * (1.02 + r() * 0.16), -0.42 + r() * 0.70, -0.15 - r() * 0.60, sgn * 0.72, -0.30 + r() * 0.35, -0.78, 1.2 + r() * 1.2, 0.85);        // cheek ruff
-      for (let i = 0; i < 9; i++) { const u = 0.22 + 0.78 * i / 8, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;                                                     // eyebrows along the brow ridge
-        tuft(hl, sgn * (a * 0.20 + b * 0.68 + c * 1.08), a * 0.47 + b * 1.00 + c * 0.86 + 0.15, a * 1.22 + b * 0.66 - c * 0.42, sgn * (0.25 + 0.3 * u), 0.62, -0.72, 0.45 + 1.0 * u + 0.3 * r(), 0.50 + 0.2 * u); }
-      for (let i = 0; i < 7; i++) tuft(hl, sgn * (0.10 + 0.08 * r()), 0.86 - 0.02 * i, 0.30 - i * 0.20, sgn * 0.14, 0.78, -0.62, 0.9 + 0.16 * i + 0.4 * r(), 0.6);                    // crest between the antlers
-      for (let i = 0; i < 10; i++) { const z = lerp(1.35, -0.45, i / 9); tuft(jl, sgn * lerp(0.36, 0.60, i / 9), -0.74 - 0.03 * r(), z, sgn * 0.42, -0.60, -0.70, 0.55 + 0.085 * i + 0.3 * r(), 0.55); }   // fringe along the jaw line
+      for (let i = 0; i < 22; i++) tuft(hl, sgn * (1.02 + r() * 0.17), -0.44 + r() * 0.74, -0.14 - r() * 0.64, sgn * 0.74, -0.28 + r() * 0.36, -0.78, 1.35 + r() * 1.35, 0.88);        // cheek ruff
+      for (let i = 0; i < 13; i++) { const u = 0.18 + 0.82 * i / 12, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;                                                   // sculpted eyebrows along the brow ridge
+        tuft(hl, sgn * (a * 0.20 + b * 0.68 + c * 1.08), a * 0.47 + b * 1.00 + c * 0.86 + 0.16, a * 1.22 + b * 0.66 - c * 0.42, sgn * (0.28 + 0.32 * u), 0.66, -0.72, 0.58 + 1.18 * u + 0.35 * r(), 0.56 + 0.24 * u); }
+      for (let i = 0; i < 9; i++) tuft(hl, sgn * (0.10 + 0.08 * r()), 0.86 - 0.02 * i, 0.30 - i * 0.17, sgn * 0.14, 0.80, -0.62, 1.05 + 0.18 * i + 0.45 * r(), 0.64);                   // crest between the antlers
+      for (let i = 0; i < 14; i++) { const z = lerp(1.38, -0.48, i / 13); tuft(jl, sgn * lerp(0.36, 0.61, i / 13), -0.74 - 0.03 * r(), z, sgn * 0.44, -0.62, -0.70, 0.68 + 0.10 * i + 0.34 * r(), 0.60); }   // fringe along the jaw line
     }
-    for (let i = 0; i < 18; i++) tuft(jl, (r() - 0.5) * 0.46, -0.84 - 0.05 * r(), 1.25 + r() * 0.95, (r() - 0.5) * 0.34, -0.86, -0.50, 1.0 + r() * 1.2, 0.62);                           // chin beard
+    for (let i = 0; i < 26; i++) tuft(jl, (r() - 0.5) * 0.48, -0.84 - 0.06 * r(), 1.22 + r() * 1.00, (r() - 0.5) * 0.38, -0.88, -0.48, 1.15 + r() * 1.45, 0.68);                         // chin beard
     const bz = new THREE.Vector3(), bx = new THREE.Vector3(), bas = new THREE.Matrix4();
     const setLocks = (list, me) => list.forEach((m, i) => { dir.set(m.d[0], m.d[1], m.d[2]).normalize(); bz.set(-m.p[0] * 0.22 / HS, -m.p[1] * 0.22 / HS - 0.30, -1); bz.addScaledVector(dir, -bz.dot(dir)).normalize(); bx.crossVectors(dir, bz).normalize();
       bas.makeBasis(bx, dir, bz); d.position.set(m.p[0], m.p[1], m.p[2]); d.quaternion.setFromRotationMatrix(bas); d.scale.set(m.w, m.len, m.w); d.updateMatrix(); me.setMatrixAt(i, d.matrix); });
@@ -1073,17 +1074,37 @@ varying vec2 vQ;
       if (own && own.headAt) { own.headAt(t - 0.1, vA); own.headAt(t + 0.1, vB); own.headAt(t, v0); vD.subVectors(vA, vB); const sp = vD.length() / 0.2, A4 = U.air.value;
         if (sp > 0.5) { vD.normalize(); A4.x = vD.x; A4.y = vD.y; A4.z = vD.z; } A4.w = 0.75 * flow * sm(0.5, 4, sp);
         vT.copy(vA).add(vB).addScaledVector(v0, -2).multiplyScalar(-100); const al = vT.length(); U.lag.value.copy(vT).multiplyScalar(Math.min(0.75, al / 45) / (al || 1)); }
-      jawG.rotation.x = st.jaw * 0.66;
-      // expression: lip and brow follow the snarl, the nostrils breathe and flare, the lids squint and (rarely) blink
-      const bk = t / 4.7 + BO, bi = Math.floor(bk), bd = (bk - bi - (0.15 + 0.6 * hash1(bi))) * 4.7, blink = bd > 0 && bd < 0.26 ? sm(0, 0.08, bd) * (1 - sm(0.12, 0.26, bd)) * (1 - snarl) : 0;
-      U.expr.value.set(clamp(0.95 * st.charge + 0.45 * st.roar + 0.05 * Math.sin(t * 1.3)), clamp(st.charge + 0.35 * st.roar), clamp(0.22 + 0.22 * Math.sin(t * 1.9 + BO) + 0.8 * st.charge + 0.6 * st.roar), 0);
+      jawG.rotation.x = st.jaw * 0.92;
+      // expression: serene nostrils when closed; sharp snarl, flared nostrils & fierce squint on wide-open roar
+      const bk = t / 3.4 + BO, bi = Math.floor(bk), bLocal = (bk - bi - (0.14 + 0.52 * hash1(bi))) * 3.4;
+      const blinkA = bLocal > 0 && bLocal < 0.23 ? sm(0, 0.065, bLocal) * (1 - sm(0.11, 0.23, bLocal)) : 0;
+      const blinkB = hash1(bi + 19.3) > 0.62 && bLocal > 0.28 && bLocal < 0.49 ? sm(0.28, 0.34, bLocal) * (1 - sm(0.38, 0.49, bLocal)) : 0;
+      const blink = Math.max(blinkA, blinkB) * (1 - 0.65 * snarl);
+      const breathWave = 0.5 + 0.5 * Math.sin(t * 2.15 + BO);
+      U.expr.value.set(
+        clamp(0.05 + 0.95 * st.charge + 0.72 * st.roar + 0.08 * breathWave),
+        clamp(0.04 + st.charge + 0.62 * st.roar),
+        clamp(0.16 + 0.26 * breathWave + 0.85 * st.charge + 0.80 * st.roar),
+        0,
+      );
       const shut = Math.max(blink, clamp(st.lid || 0));                                                        // st.lid (optional, 0..1): the motion side holds the eyes shut (asleep on the spire)
-      for (let i = 0; i < lids.length; i += 2) { lids[i].rotation.set(lerp(rad(-36), rad(52), clamp(0.14 + 0.24 * snarl + shut)), 0, (i ? 1 : -1) * (0.30 + 0.12 * snarl) * (1 - shut)); lids[i + 1].rotation.x = -0.02 - 0.26 * snarl - 0.08 * shut; }
-      U.eye.value = Math.max(st.glow, st.charge); U.slit.value = clamp(0.25 + 0.75 * Math.max(st.charge, st.roar));
-      const fire = Math.max(st.roar, st.breath), F = pal.fire, C = pal.fireCharge;
-      throat.material.color.setRGB(F[0] * fire + C[0] * st.charge, F[1] * fire + C[1] * st.charge, F[2] * fire + C[2] * st.charge);
-      skinMat.emissive.setRGB(pal.flesh[0] * 0.03 * st.glow + pal.self[0] * 0.7, pal.flesh[1] * 0.03 * st.glow + pal.self[1] * 0.7, pal.flesh[2] * 0.03 * st.glow + pal.self[2] * 0.7);
-      tongueUpdate(clamp(1.1 * st.roar + 0.25 * st.breath + 0.4 * st.jaw), st.roar, t);
+      const squint = 0.06 * Math.sin(t * 1.25 + BO * 2);
+      for (let i = 0; i < lids.length; i += 2) {
+        lids[i].rotation.set(lerp(rad(-34), rad(54), clamp(0.10 + 0.34 * snarl + squint + shut)), 0, (i ? 1 : -1) * (0.28 + 0.16 * snarl) * (1 - shut));
+        lids[i + 1].rotation.x = -0.02 - 0.34 * snarl - 0.14 * shut - 0.04 * breathWave;
+      }
+      // Subtle living eyeball saccades & gaze tracking (never frozen straight ahead)
+      const lookX = clamp((st.eyeYaw || 0) * 0.46 + 0.16 * Math.sin(t * 0.83 + BO) + 0.06 * Math.sin(t * 2.71), -0.34, 0.34);
+      const lookY = clamp((st.eyePitch || 0) * 0.38 + 0.10 * Math.sin(t * 1.13 + BO * 1.7) + 0.04 * Math.cos(t * 2.2), -0.24, 0.24);
+      for (let i = 0; i < eyeBalls.length; i++) { eyeBalls[i].rotation.set(lookY, lookX, 0); }
+      const pupilWave = 0.5 + 0.5 * Math.sin(t * 1.6 + BO);
+      U.eye.value = Math.max(st.glow, st.charge) * (0.9 + 0.24 * pupilWave);
+      U.slit.value = clamp(0.14 + 0.22 * pupilWave + 0.78 * Math.max(st.charge, st.roar));
+      const fire = Math.max(st.roar, st.breath) * sm(0.08, 0.45, st.jaw), F = pal.fire, C = pal.fireCharge;
+      throat.material.color.setRGB(F[0] * fire * 0.65 + C[0] * st.charge * 0.55 * sm(0.05, 0.35, st.jaw), F[1] * fire * 0.65 + C[1] * st.charge * 0.55 * sm(0.05, 0.35, st.jaw), F[2] * fire * 0.65 + C[2] * st.charge * 0.55 * sm(0.05, 0.35, st.jaw));
+      skinMat.emissive.setRGB(pal.flesh[0] * 0.045 * st.glow + pal.self[0] * 0.7, pal.flesh[1] * 0.045 * st.glow + pal.self[1] * 0.7, pal.flesh[2] * 0.045 * st.glow + pal.self[2] * 0.7);
+      // Tucked flat inside when mouth is shut; arched & rippling boldly during wide-open roar
+      tongueUpdate(clamp(1.25 * st.roar + 0.35 * st.breath * sm(0.08, 0.35, st.jaw)), st.roar * 1.35, t);
       for (let i = 0; i < 2; i++) { const sgn = i ? -1 : 1, a = 0.62 + 0.45 * snarl + 0.05 * Math.sin(t * 2.3 + i) - 0.16 * flow; frills[i].rotation.y = -sgn * a; frills[i].rotation.z = sgn * 0.10 * snarl; }
       const s0 = st.s, hasPath = !!(own && own.pathAt), cam = G.camera.position, pxw = SH.pxk.value;
       for (const w of whisk) {
@@ -1195,36 +1216,40 @@ function makeLoongBody(length, segments, radius, seed, phase, boost, seasons) {
 
   // The back of each plate sits on top of the next staggered row. The
   // closely spaced last rings turn down to form a narrow rolled gold lip.
-  const lip = [0, 0.30, 0.58, 0.80, 0.90, 0.965, 1, 1];
-  const relief = [-0.02, 0.012, 0.046, 0.079, 0.094, 0.092, 0.078, -0.02];
-  const belly = [0, 0.34, 0.68, 0.86, 0.95, 1, 1];
-  const bellyLift = [-0.01, 0.02, 0.04, 0.055, 0.064, 0.05, -0.02];
+  const lip = [0, 0.26, 0.54, 0.78, 0.89, 0.96, 1, 1];
+  const relief = [-0.022, 0.015, 0.056, 0.095, 0.114, 0.110, 0.088, -0.022];
+  const belly = [0, 0.30, 0.64, 0.84, 0.94, 1, 1];
+  const bellyLift = [-0.014, 0.024, 0.048, 0.066, 0.076, 0.056, -0.022];
   const pitch = TAU / 20;
   for (let a = 0, row = 0; a < length - 3; row++) {
-    const step = Math.max(0.70, radius(a) * 0.325);
+    const step = Math.max(0.68, radius(a) * 0.315);
     const half = row % 2 ? 6.5 : 7;
     for (let k = -half; k <= half; k++) {
       const phi = Math.PI * 0.5 + k * pitch;
       const azure = 0.10 + 0.84 * sm(4.7, 0.2, Math.abs(k));
       const gilded = Math.abs(k) === half || Math.abs(k) < 0.8;
       const tint = gilded ? gold : blend(pearl, jade, azure);
-      const brightness = 0.92 + 0.13 * random();
+      const brightness = 0.90 + 0.15 * random();
       grid(lip.length - 1, 8, (_, w, i) => {
         const edge = Math.abs(w), t = lip[i];
-        const along = a + step * (t * 1.66 - 0.50 - 0.56 * Math.pow(edge, 1.8));
-        const ridge = 0.024 * (1 - edge) * t;
-        const bevel = sm(0.87, 0.99, t);
-        const shade = brightness * (0.31 + 0.76 * t) * (1 - 0.28 * edge * edge);
-        skin(Math.max(0, along), phi + w * pitch * 0.52, relief[i] + ridge,
-          blend(tint, gold, bevel * 0.82), shade, gilded ? 1 : bevel, t, w);
+        const along = a + step * (t * 1.70 - 0.50 - 0.58 * Math.pow(edge, 1.72));
+        const ridge = 0.036 * Math.pow(1 - edge, 1.35) * t;
+        const bevel = sm(0.84, 0.985, t);
+        const shade = brightness * (0.24 + 0.82 * Math.pow(t, 0.88)) * (1 - 0.32 * edge * edge);
+        skin(Math.max(0, along), phi + w * pitch * 0.525, relief[i] + ridge,
+          blend(tint, gold, bevel * 0.88), shade, gilded ? 1 : bevel, t, w);
       });
     }
     // One broad, bowed ventral scute for each pair of scale rows.
     if (row % 2 === 0) grid(6, 20, (_, w, i) => {
       const t = belly[i];
       const lift = bellyLift[i];
-      skin(Math.min(length, a + step * (2.18 * t + 0.36 * (1 - w * w))),
-        -Math.PI / 2 + w * 1.04, lift, blend([1.15, 0.86, 0.51], gold, sm(0.87, 1, t)), 0.58 + 0.5 * t, 0.45);
+      const edge = Math.abs(w);
+      const crease = -0.012 * Math.exp(-w * w * 18.0) * t;
+      skin(Math.min(length, a + step * (2.22 * t + 0.38 * (1 - w * w))),
+        -Math.PI / 2 + w * 1.05, lift + crease,
+        blend([1.18, 0.88, 0.52], gold, Math.max(sm(0.85, 1, t), sm(0.80, 1, edge) * 0.65)),
+        0.52 + 0.56 * t, 0.42 + 0.26 * sm(0.76, 1, edge), t, w);
     });
     a += step;
   }
@@ -1247,11 +1272,11 @@ function makeLoongBody(length, segments, radius, seed, phase, boost, seasons) {
         color, 0.7 + 0.55 * t, pale ? border : 1, flutter * t * t, -edge);
     });
   }
-  for (let a = 9; a < length - 22; a += 3.6) {
-    const h = (0.74 + 0.36 * Math.cos(a * 0.30) ** 2) * radius(a);
-    fin(a, Math.PI / 2, 8.8 + h, 1.25 * h, 1.85, 0.41, false, 0.55);
-    if (a < 36 || a > length - 49) {
-      for (const side of [-1, 1]) fin(a, Math.PI / 2 + side * 0.94, 15, 0.9 * h, 1.12, 0.5, true, 1.1);
+  for (let a = 9; a < length - 22; a += 3.1) {
+    const h = (0.82 + 0.42 * Math.cos(a * 0.30) ** 2) * radius(a);
+    fin(a, Math.PI / 2, 9.6 + h, 1.48 * h, 2.05, 0.46, false, 0.62);
+    if (a < 44 || a > length - 54) {
+      for (const side of [-1, 1]) fin(a, Math.PI / 2 + side * 0.94, 16.5, 1.05 * h, 1.24, 0.56, true, 1.22);
     }
   }
   for (let i = -5; i <= 5; i++) {
@@ -1314,28 +1339,37 @@ function makeLoongBody(length, segments, radius, seed, phase, boost, seasons) {
       float footprint = fwidth(vDetail);
       float lines = vDetail < 0.0 ? 0.09 * sin(vDetail * 54.0) : 0.06 * cos(vDetail * 43.0);
       diffuseColor.rgb *= 1.0 + lines * (1.0 - smoothstep(0.025, 0.072, footprint));
-      // A cut line just inside each rim, with a tiny gilt lozenge on the keel.
-      float cut = abs(vDetail - 0.815);
-      float lozenge = cut + 0.38 * abs(vAcross);
+      // Layered crevice AO under each overlapping lip, a cut line just inside
+      // each rim, a keel ridge glint, and a tiny gilt lozenge inlay.
+      float isScale = step(0.0, vDetail);
+      float ao = mix(1.0, 0.62 + 0.38 * smoothstep(0.0, 0.36, vDetail), isScale);
+      float keel = isScale * exp(-vAcross * vAcross * 18.0) * smoothstep(0.18, 0.92, vDetail);
+      float cut = abs(vDetail - 0.805);
+      float lozenge = cut + 0.36 * abs(vAcross);
       float aa = clamp(0.5 * footprint, 0.006, 0.1);
       float lod = 1.0 - smoothstep(0.07, 0.23, footprint);
-      float arc = 1.0 - smoothstep(0.023 - aa, 0.023 + aa, cut);
-      float inlay = 1.0 - smoothstep(0.094 - aa, 0.094 + aa, lozenge);
-      diffuseColor.rgb *= 1.0 - 0.44 * arc * lod;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.82, 0.92, 0.22), inlay * lod);
+      float arc = 1.0 - smoothstep(0.025 - aa, 0.025 + aa, cut);
+      float inlay = 1.0 - smoothstep(0.105 - aa, 0.105 + aa, lozenge);
+      diffuseColor.rgb *= ao * (1.0 - 0.48 * arc * lod);
+      diffuseColor.rgb += mix(vec3(0.06, 0.10, 0.10), vec3(0.24, 0.14, 0.04), vGold) * keel * lod;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.94, 1.02, 0.24), inlay * lod);
       float luma = dot(diffuseColor.rgb, vec3(.3,.58,.12));
       vec3 plate = mix(vec3(.072,.86,.62),vec3(.93,.86,.36),vGold)*uSeasons.x
         + mix(vec3(.99,1.04,1.06),vec3(1.41,.92,.37),vGold)*uSeasons.y
         + mix(vec3(1.14,.238,.052),vec3(1.53,.79,.094),vGold)*uSeasons.z
         + mix(vec3(.71,1.04,1.32),vec3(.55,.85,1.35),vGold)*uSeasons.w;
       diffuseColor.rgb = diffuseColor.rgb*(1.-dot(uSeasons,vec4(.89))) + luma*plate*.89;`);
-    shader.f("#include <metalnessmap_fragment>", "float metalnessFactor = mix(0.07, 0.53, vGold);");
-    shader.f("#include <roughnessmap_fragment>", "float roughnessFactor = mix(0.42, 0.29, vGold);");
+    shader.f("#include <metalnessmap_fragment>", "float metalnessFactor = mix(0.09, 0.62, vGold);");
+    shader.f("#include <roughnessmap_fragment>", "float roughnessFactor = mix(0.38, 0.25, vGold);");
     shader.f("#include <emissivemap_fragment>", `
-      float fresnel = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-      totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(0.14,0.17,0.19),vec3(0.36,0.30,0.17),vGold)
-        + fresnel * mix(vec3(0.12,0.29,0.32),vec3(0.60,0.30,0.06),vGold)
-        + vPulse * mix(vec3(0.08,0.22,0.21), vec3(1.1,0.51,0.09), vGold) * (0.45 + fresnel);`);
+      float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+      float fresnel = pow(1.0 - ndv, 2.8);
+      // Subtle pearl-jade to warm champagne iridescence on overlapping scales.
+      vec3 irid = mix(vec3(0.09, 0.28, 0.30), vec3(0.34, 0.24, 0.10), smoothstep(0.2, 0.85, ndv));
+      vec3 rimGlow = mix(irid + vec3(0.08, 0.14, 0.14), vec3(0.72, 0.38, 0.08), vGold);
+      totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(0.14,0.17,0.19),vec3(0.38,0.31,0.18),vGold)
+        + fresnel * rimGlow
+        + vPulse * mix(vec3(0.08,0.22,0.21), vec3(1.22,0.58,0.10), vGold) * (0.48 + fresnel);`);
     // A pinprick reflection should sparkle, without flooding the bloom pass.
     shader.f("#include <opaque_fragment>", `
       outgoingLight = min(outgoingLight, vec3(4.0));
@@ -1350,12 +1384,12 @@ function makeLoongBody(length, segments, radius, seed, phase, boost, seasons) {
 // A faceted jade drop set in a double gold rim. The concentric rings are
 // built in the head sculpt's coordinates so the jewel follows its pitch.
 function makeBrowJewel(unit) {
-  const shade = [0.38, 0.10, 0.018], gold = [1.98, 1.09, 0.20];
+  const shade = [0.32, 0.08, 0.015], gold = [2.15, 1.24, 0.24];
   const rings = [
-    [1.04, -0.19, shade], [1.04, -0.01, gold], [0.96, 0.025, gold],
-    [0.88, 0.00, shade], [0.80, 0.044, gold], [0.73, 0.042, gold],
-    [0.72, 0.027, [0.002, 0.065, 0.045]], [0.61, 0.090, [0.006, 0.44, 0.24]],
-    [0.34, 0.135, [0.018, 1.10, 0.63]], [0, 0.15, [0.39, 1.56, 1.13]],
+    [1.06, -0.19, shade], [1.06, -0.005, gold], [0.97, 0.032, gold],
+    [0.88, 0.00, shade], [0.80, 0.052, gold], [0.73, 0.048, gold],
+    [0.72, 0.025, [0.002, 0.055, 0.04]], [0.61, 0.098, [0.006, 0.52, 0.29]],
+    [0.34, 0.145, [0.024, 1.28, 0.74]], [0, 0.165, [0.48, 1.78, 1.28]],
   ];
   const positions = [], colors = [], indices = [], sides = 24;
   rings.forEach(([r, h, tint], i) => {
@@ -1757,20 +1791,20 @@ DragonLook.PAL.whiteGold = {
   self: [0.17, 0.16, 0.12],
   pearl: [0.32, 0.85, 0.98, 0.45],
   mane: [[0.32, 0.082, 0.009], [1.42, 0.55, 0.088], [1.70, 1.26, 0.58]],
-  maneEmis: 0.26,
-  maneRim: [0.39, 0.18, 0.04],
-  maneSelf: [0.32, 0.24, 0.10],
-  maneSpec: 0.048,
-  maneThru: 0.22,
-  maneLen: 1.19,
-  maneHang: 0.72,
+  maneEmis: 0.30,
+  maneRim: [0.46, 0.22, 0.05],
+  maneSelf: [0.36, 0.27, 0.12],
+  maneSpec: 0.06,
+  maneThru: 0.24,
+  maneLen: 1.32,
+  maneHang: 0.78,
   frill: [[0.05, 0.24, 0.24], [0.20, 0.75, 0.64], [1.35, 0.89, 0.32]],
   frillEmis: 0.12,
   frillSelf: [0.16, 0.12, 0.06],
   frillThru: 0.72,
   hornSelf: [0.29, 0.23, 0.10],
-  eye: [[0.004, 0.28, 0.22], [0.10, 1.28, 0.66]],
-  eyeRing: [1.0, 0.62, 0.13],
+  eye: [[0.008, 0.34, 0.25], [0.16, 1.38, 0.68]],
+  eyeRing: [1.38, 0.88, 0.22],
   sclera: [0.12, 0.05, 0.02],
   whisker: [1.50, 0.63, 0.09],
   whiskerTip: [1.84, 1.44, 0.64],
@@ -1809,6 +1843,30 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   const gaze = new THREE.Vector3();
   let lastTime = 0, offset = 0, yaw = 0, pitch = 0;
   head.add(makeBrowJewel(DragonLook.HS0));
+  // Paired double-ring golden filigree cuffs seating each antler root into the skull.
+  {
+    const cuffMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(1.42, 0.84, 0.24),
+      metalness: 0.72,
+      roughness: 0.24,
+      emissive: new THREE.Color(0.28, 0.14, 0.03),
+    });
+    const hs = DragonLook.HS0;
+    const upY = new THREE.Vector3(0, 1, 0);
+    for (const sgn of [-1, 1]) {
+      const p0 = new THREE.Vector3(sgn * 0.50, 0.58, -0.66).multiplyScalar(hs);
+      const p1 = new THREE.Vector3(sgn * 0.62, 1.30, -0.72).multiplyScalar(hs);
+      const dir = new THREE.Vector3().subVectors(p1, p0).normalize();
+      const quat = new THREE.Quaternion().setFromUnitVectors(upY, dir);
+      for (const [offset, rMajor, rTube] of [[0.14, 0.31, 0.048], [0.34, 0.27, 0.034]]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(rMajor * hs, rTube * hs, 10, 24), cuffMat);
+        ring.name = "loong-horn-cuff";
+        ring.position.copy(p0).addScaledVector(dir, offset * hs);
+        ring.quaternion.copy(quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
+        head.add(ring);
+      }
+    }
+  }
   group.add(mesh, head, ...look.head.world);
 
   const legs = [];
@@ -1821,14 +1879,17 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   }
 
   const locks = [], random = rng(pal.seed);
-  for (let a = 7; a < LEN - 5; a += 1.25) {
-    const tail = sm(LEN - 38, LEN - 8, a);
+  for (let a = 6.5; a < LEN - 5; a += 0.90) {
+    const tail = sm(LEN - 42, LEN - 8, a);
+    const shoulder = 1 - sm(18, 62, a);
+    const hip = sm(104, 122, a) * (1 - sm(122, 146, a));
+    const accent = Math.max(shoulder, hip * 0.65);
     for (const side of [-1, 1]) {
       locks.push({
-        a: a + random() * 0.7,
-        phi: Math.PI / 2 + side * (0.12 + random() * (0.3 + tail * 2.5)),
-        length: (lerp(14, 5.4, sm(8, 45, a)) + tail * 12) * (0.8 + random() * 0.5),
-        width: 1.3 + random() * 1.1,
+        a: a + random() * 0.55,
+        phi: Math.PI / 2 + side * (0.10 + random() * (0.28 + accent * 0.26 + tail * 2.55)),
+        length: (lerp(6.8, 16.5, shoulder) + hip * 6.5 + tail * 13.5) * (0.78 + random() * 0.52),
+        width: (1.42 + random() * 1.15) * (0.94 + accent * 0.18),
         phase: random(),
       });
     }
@@ -1838,11 +1899,11 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   const tufts = [];
   const tuft = new THREE.Object3D();
   for (const { side, limb } of legs) {
-    for (let i = 0; i < 7; i++) {
-      const f = i / 6;
-      tuft.position.set(side * (1.75 + 0.7 * random()), -2.1 - f * 2.3, -1.45 + 0.35 * random());
-      tuft.rotation.set(-0.65 - 0.62 * f, -side * 0.20, -side * 0.52);
-      tuft.scale.set(0.72, 2.65 + 1.45 * random(), 0.72);
+    for (let i = 0; i < 11; i++) {
+      const f = i / 10;
+      tuft.position.set(side * (1.70 + 0.85 * random()), -1.85 - f * 2.65, -1.35 + 0.45 * random());
+      tuft.rotation.set(-0.60 - 0.68 * f, -side * (0.18 + 0.14 * random()), -side * (0.48 + 0.18 * f));
+      tuft.scale.set(0.84, 3.25 + 1.95 * random(), 0.84);
       tuft.updateMatrix();
       tufts.push({ limb, local: tuft.matrix.clone(), phase: random() });
     }
@@ -2014,10 +2075,23 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
     st.fwd.set(0, 0, 1).applyQuaternion(head.quaternion);
     st.up.set(0, 1, 0).applyQuaternion(head.quaternion);
     st.lid = sm(0, 0.07, nodAge) * (1 - sm(0.10, 0.24, nodAge));
-    st.jaw = Math.min(1, 0.19 + nod * 0.44 + 0.09 * Math.sin(timeSec * 1.65) + 0.32 * surgeAt(beat - 0.25) + .78 * (tour?.roar ?? 0));
-    st.roar = 0.65 * st.jaw;
-    st.charge = 0.10 + 0.24 * surgeAt(beat + 0.45);
-    st.glow = 0.23 + nod * 0.28 + flourish * 0.23 + 0.42 * surge + 0.06 * Math.sin(timeSec * 1.5);
+    st.eyeYaw = yaw + 0.35 * turn + 0.22 * glance;
+    st.eyePitch = pitch - 0.18 * surge;
+    const exhale = 0.5 + 0.5 * Math.sin(timeSec * 2.15 - 0.6);
+    // Crisp two-state mouth cycle:
+    //   0.00..0.46  tightly closed, serene regal glide
+    //   0.46..0.58  snappy opening into full roar
+    //   0.58..0.80  wide-open roar hold (showing fangs, tongue & golden throat glow)
+    //   0.80..0.92  smooth crisp close back to shut
+    const mCycle = ((timeSec + 1.8) % 7.6) / 7.6;
+    const roarCycle = sm(0.46, 0.58, mCycle) * (1 - sm(0.80, 0.92, mCycle));
+    const jawTarget = Math.max(roarCycle, nod * 0.95, tour?.roar ?? 0);
+    st.jaw = Math.min(1, jawTarget);
+    st.roar = st.jaw;
+    st.breath = 0.06 * exhale * (1 - st.jaw) + 0.92 * st.jaw;
+    st.charge = 0.06 + 0.42 * st.jaw + 0.14 * surgeAt(beat + 0.45);
+    st.glow = 0.18 + 0.58 * st.jaw + nod * 0.28 + flourish * 0.24 + 0.22 * surge;
+    head.rotateX(-0.14 * st.jaw);
     look.head.update(st, timeSec);
 
     for (let i = 0; i < locks.length; i++) {

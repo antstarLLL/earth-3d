@@ -112,20 +112,20 @@ DragonLook.PAL.whiteGold = {
   self: [0.17, 0.16, 0.12],
   pearl: [0.32, 0.85, 0.98, 0.45],
   mane: [[0.32, 0.082, 0.009], [1.42, 0.55, 0.088], [1.70, 1.26, 0.58]],
-  maneEmis: 0.26,
-  maneRim: [0.39, 0.18, 0.04],
-  maneSelf: [0.32, 0.24, 0.10],
-  maneSpec: 0.048,
-  maneThru: 0.22,
-  maneLen: 1.19,
-  maneHang: 0.72,
+  maneEmis: 0.30,
+  maneRim: [0.46, 0.22, 0.05],
+  maneSelf: [0.36, 0.27, 0.12],
+  maneSpec: 0.06,
+  maneThru: 0.24,
+  maneLen: 1.32,
+  maneHang: 0.78,
   frill: [[0.05, 0.24, 0.24], [0.20, 0.75, 0.64], [1.35, 0.89, 0.32]],
   frillEmis: 0.12,
   frillSelf: [0.16, 0.12, 0.06],
   frillThru: 0.72,
   hornSelf: [0.29, 0.23, 0.10],
-  eye: [[0.004, 0.28, 0.22], [0.10, 1.28, 0.66]],
-  eyeRing: [1.0, 0.62, 0.13],
+  eye: [[0.008, 0.34, 0.25], [0.16, 1.38, 0.68]],
+  eyeRing: [1.38, 0.88, 0.22],
   sclera: [0.12, 0.05, 0.02],
   whisker: [1.50, 0.63, 0.09],
   whiskerTip: [1.84, 1.44, 0.64],
@@ -164,6 +164,30 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   const gaze = new THREE.Vector3();
   let lastTime = 0, offset = 0, yaw = 0, pitch = 0;
   head.add(makeBrowJewel(DragonLook.HS0));
+  // Paired double-ring golden filigree cuffs seating each antler root into the skull.
+  {
+    const cuffMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(1.42, 0.84, 0.24),
+      metalness: 0.72,
+      roughness: 0.24,
+      emissive: new THREE.Color(0.28, 0.14, 0.03),
+    });
+    const hs = DragonLook.HS0;
+    const upY = new THREE.Vector3(0, 1, 0);
+    for (const sgn of [-1, 1]) {
+      const p0 = new THREE.Vector3(sgn * 0.50, 0.58, -0.66).multiplyScalar(hs);
+      const p1 = new THREE.Vector3(sgn * 0.62, 1.30, -0.72).multiplyScalar(hs);
+      const dir = new THREE.Vector3().subVectors(p1, p0).normalize();
+      const quat = new THREE.Quaternion().setFromUnitVectors(upY, dir);
+      for (const [offset, rMajor, rTube] of [[0.14, 0.31, 0.048], [0.34, 0.27, 0.034]]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(rMajor * hs, rTube * hs, 10, 24), cuffMat);
+        ring.name = "loong-horn-cuff";
+        ring.position.copy(p0).addScaledVector(dir, offset * hs);
+        ring.quaternion.copy(quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
+        head.add(ring);
+      }
+    }
+  }
   group.add(mesh, head, ...look.head.world);
 
   const legs = [];
@@ -176,14 +200,17 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   }
 
   const locks = [], random = rng(pal.seed);
-  for (let a = 7; a < LEN - 5; a += 1.25) {
-    const tail = sm(LEN - 38, LEN - 8, a);
+  for (let a = 6.5; a < LEN - 5; a += 0.90) {
+    const tail = sm(LEN - 42, LEN - 8, a);
+    const shoulder = 1 - sm(18, 62, a);
+    const hip = sm(104, 122, a) * (1 - sm(122, 146, a));
+    const accent = Math.max(shoulder, hip * 0.65);
     for (const side of [-1, 1]) {
       locks.push({
-        a: a + random() * 0.7,
-        phi: Math.PI / 2 + side * (0.12 + random() * (0.3 + tail * 2.5)),
-        length: (lerp(14, 5.4, sm(8, 45, a)) + tail * 12) * (0.8 + random() * 0.5),
-        width: 1.3 + random() * 1.1,
+        a: a + random() * 0.55,
+        phi: Math.PI / 2 + side * (0.10 + random() * (0.28 + accent * 0.26 + tail * 2.55)),
+        length: (lerp(6.8, 16.5, shoulder) + hip * 6.5 + tail * 13.5) * (0.78 + random() * 0.52),
+        width: (1.42 + random() * 1.15) * (0.94 + accent * 0.18),
         phase: random(),
       });
     }
@@ -193,11 +220,11 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
   const tufts = [];
   const tuft = new THREE.Object3D();
   for (const { side, limb } of legs) {
-    for (let i = 0; i < 7; i++) {
-      const f = i / 6;
-      tuft.position.set(side * (1.75 + 0.7 * random()), -2.1 - f * 2.3, -1.45 + 0.35 * random());
-      tuft.rotation.set(-0.65 - 0.62 * f, -side * 0.20, -side * 0.52);
-      tuft.scale.set(0.72, 2.65 + 1.45 * random(), 0.72);
+    for (let i = 0; i < 11; i++) {
+      const f = i / 10;
+      tuft.position.set(side * (1.70 + 0.85 * random()), -1.85 - f * 2.65, -1.35 + 0.45 * random());
+      tuft.rotation.set(-0.60 - 0.68 * f, -side * (0.18 + 0.14 * random()), -side * (0.48 + 0.18 * f));
+      tuft.scale.set(0.84, 3.25 + 1.95 * random(), 0.84);
       tuft.updateMatrix();
       tufts.push({ limb, local: tuft.matrix.clone(), phase: random() });
     }
@@ -369,10 +396,23 @@ window.createCrimsonLoongDragon = function createCrimsonLoongDragon(paletteName)
     st.fwd.set(0, 0, 1).applyQuaternion(head.quaternion);
     st.up.set(0, 1, 0).applyQuaternion(head.quaternion);
     st.lid = sm(0, 0.07, nodAge) * (1 - sm(0.10, 0.24, nodAge));
-    st.jaw = Math.min(1, 0.19 + nod * 0.44 + 0.09 * Math.sin(timeSec * 1.65) + 0.32 * surgeAt(beat - 0.25) + .78 * (tour?.roar ?? 0));
-    st.roar = 0.65 * st.jaw;
-    st.charge = 0.10 + 0.24 * surgeAt(beat + 0.45);
-    st.glow = 0.23 + nod * 0.28 + flourish * 0.23 + 0.42 * surge + 0.06 * Math.sin(timeSec * 1.5);
+    st.eyeYaw = yaw + 0.35 * turn + 0.22 * glance;
+    st.eyePitch = pitch - 0.18 * surge;
+    const exhale = 0.5 + 0.5 * Math.sin(timeSec * 2.15 - 0.6);
+    // Crisp two-state mouth cycle:
+    //   0.00..0.46  tightly closed, serene regal glide
+    //   0.46..0.58  snappy opening into full roar
+    //   0.58..0.80  wide-open roar hold (showing fangs, tongue & golden throat glow)
+    //   0.80..0.92  smooth crisp close back to shut
+    const mCycle = ((timeSec + 1.8) % 7.6) / 7.6;
+    const roarCycle = sm(0.46, 0.58, mCycle) * (1 - sm(0.80, 0.92, mCycle));
+    const jawTarget = Math.max(roarCycle, nod * 0.95, tour?.roar ?? 0);
+    st.jaw = Math.min(1, jawTarget);
+    st.roar = st.jaw;
+    st.breath = 0.06 * exhale * (1 - st.jaw) + 0.92 * st.jaw;
+    st.charge = 0.06 + 0.42 * st.jaw + 0.14 * surgeAt(beat + 0.45);
+    st.glow = 0.18 + 0.58 * st.jaw + nod * 0.28 + flourish * 0.24 + 0.22 * surge;
+    head.rotateX(-0.14 * st.jaw);
     look.head.update(st, timeSec);
 
     for (let i = 0; i < locks.length; i++) {

@@ -205,7 +205,7 @@ varying vec2 vQ;
           float groove = (1.0 - open) * (1.0 - kB) + (1.0 - plh) * kB;
           float wave = 0.55 + 0.45 * sin(vUv.x * 0.22 + uTime * 5.5);
 #ifdef DL_LEG
-          const float gk = 0.14;                                                                                        // a leg's "along" is not metres behind the head: at full glow every groove lit up, a net over the leg
+          const float gk = 0.34;                                                                                        // crisp micro-scale rim definition matching the body armor
 #else
           const float gk = 1.0;
 #endif
@@ -259,15 +259,15 @@ varying vec2 vQ;
   function sculpt() {
     if (share.sc) return share.sc;
     const { SU, SUB, U, sph, ell, cone, lock, rot, bound } = SD, ab = f => (x, y, z) => f(x < 0 ? -x : x, y, z);
-    const brow = lock([0.18, 0.50, 1.20], [0.73, 1.04, 0.62], [1.21, 0.96, -0.56], 0.20, 0.09);                       // overhangs the eye
-    const crest = lock([0.60, 0.84, 0.35], [0.56, 0.98, -0.20], [0.50, 0.82, -0.85], 0.15, 0.19);                     // brow -> antler base
-    const ridge = bound(SU(0.05, cone(0, 0.45, 0.92, 0, 0.24, 2.32, 0.15, 0.11), sph(0, 0.58, 1.02, 0.125), sph(0, 0.53, 1.33, 0.115), sph(0, 0.47, 1.63, 0.105), sph(0, 0.41, 1.91, 0.095), sph(0, 0.36, 2.17, 0.085)), 0, 0.42, 1.6, 0.98);
-    const zyg = lock([0.56, 0.02, 1.30], [1.08, 0.04, 0.48], [1.19, 0.04, -0.62], 0.16, 0.23);                       // cheekbone
-    const orbit = sph(EYE[0] - GAZE[0] * 0.12, EYE[1] - GAZE[1] * 0.12, EYE[2] - GAZE[2] * 0.12, 0.31);
-    const mound = ell(NOS[0], NOS[1] - 0.02, NOS[2] - 0.10, 0.21, 0.18, 0.24);
-    const nostril = rot(ell(NOS[0] + 0.05, NOS[1], NOS[2] + 0.05, 0.079, 0.096, 0.15), 0, 0.6, 0, NOS[0], NOS[1], NOS[2]);
+    const brow = lock([0.18, 0.52, 1.22], [0.74, 1.12, 0.62], [1.24, 1.00, -0.58], 0.215, 0.095);                    // sharper regal brow overhanging the eye
+    const crest = lock([0.58, 0.88, 0.38], [0.54, 1.04, -0.20], [0.50, 0.86, -0.85], 0.16, 0.20);                     // brow -> antler base
+    const ridge = bound(SU(0.04, cone(0, 0.48, 0.82, 0, 0.24, 2.40, 0.155, 0.105), sph(0, 0.62, 0.86, 0.12), sph(0, 0.58, 1.12, 0.125), sph(0, 0.53, 1.40, 0.115), sph(0, 0.47, 1.68, 0.108), sph(0, 0.41, 1.96, 0.098), sph(0, 0.35, 2.22, 0.088), sph(0, 0.28, 2.46, 0.072)), 0, 0.42, 1.6, 1.04);
+    const zyg = lock([0.56, 0.02, 1.32], [1.14, 0.05, 0.46], [1.24, 0.05, -0.64], 0.17, 0.24);                        // sculpted cheekbone sweep
+    const orbit = sph(EYE[0] - GAZE[0] * 0.12, EYE[1] - GAZE[1] * 0.12, EYE[2] - GAZE[2] * 0.12, 0.315);
+    const mound = ell(NOS[0], NOS[1] - 0.015, NOS[2] - 0.10, 0.22, 0.19, 0.25);
+    const nostril = rot(ell(NOS[0] + 0.05, NOS[1], NOS[2] + 0.05, 0.084, 0.102, 0.158), 0, 0.6, 0, NOS[0], NOS[1], NOS[2]);
     const core = SU(0.22, ell(0, 0.10, -0.55, 1.00, 0.80, 1.18), sy(cone(0, -0.03, 0.15, 0, -0.12, 2.50, 0.74, 0.38), 0.80, -0.08), ell(0, 0.03, 2.72, 0.415, 0.26, 0.34),
-      cone(0.50, -0.26, 0.15, 0.27, -0.33, 2.45, 0.22, 0.14), ell(0, -0.22, 2.60, 0.41, 0.23, 0.31), ell(0.84, -0.12, -0.25, 0.40, 0.48, 0.75));
+      cone(0.50, -0.26, 0.15, 0.27, -0.33, 2.45, 0.22, 0.14), ell(0, -0.22, 2.60, 0.41, 0.23, 0.31), ell(0.84, -0.12, -0.25, 0.40, 0.48, 0.75), sph(0.41, -0.08, 2.48, 0.125));
     let up = SU(0.045, SU(0.10, core, brow, crest, zyg, orbit, mound), ridge);
     up = SUB(up, sph(EYE[0], EYE[1], EYE[2], RS), 0.03);
     up = SUB(up, nostril, 0.03);
@@ -444,9 +444,9 @@ varying vec2 vQ;
           float arc = vUv.x * 4.2 + 0.45 * sin(a * 3.0 + vUv.x);
           float band = (1.0 - smoothstep(0.08, 0.32, abs(cos(arc) - 0.56)))
                      * (1.0 - smoothstep(0.32, 1.55, fwidth(arc)));
-          dlH = 0.00048 * rings + 0.00036 * flute + 0.00064 * band;
-          diffuseColor.rgb *= 0.84 + 0.13 * rings + 0.10 * flute;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(2.15, 1.24, 0.35), 0.8 * band);
+          dlH = 0.00062 * rings + 0.00046 * flute + 0.00080 * band;
+          diffuseColor.rgb *= 0.80 + 0.16 * rings + 0.13 * flute;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(2.35, 1.38, 0.40), 0.90 * band);
           totalEmissiveRadiance *= diffuseColor.rgb; }`);
       s.f('#include <normal_fragment_maps>', BUMP);
       // Subpixel antler tips can overshoot the gold range at grazing angles.
@@ -469,17 +469,17 @@ varying vec2 vQ;
           vec3 rd = refract(-V, n, 0.75); vec2 ip = n.xy; if (n.z > ZI && rd.z < -0.05) ip += rd.xy * ((n.z - ZI) / -rd.z);
           float r = length(ip) / RI, a = atan(ip.y, ip.x);
           float fib = mix(0.5 + 0.5 * sin(a * 31.0 + 2.5 * sin(a * 5.0 + r * 4.0)), vnoise(vec2(a * 14.0, r * 3.0)), 0.5);
-          vec3 iris = mix(uEye1, uEye0, smoothstep(0.18, 0.92, r)) * (0.50 + 0.80 * fib);
-          iris = mix(iris, uEye2, (1.0 - smoothstep(0.0, 0.15, abs(r - 0.36))) * 0.50);
-          iris *= 1.0 - 0.88 * smoothstep(0.78, 1.0, r);
-          float py = ip.y / 0.54, hw = mix(0.135, 0.048, uSlit) * sqrt(max(0.0, 1.0 - py * py)), pup = (1.0 - smoothstep(hw, hw + 0.03, abs(ip.x))) * step(abs(py), 1.0);
+          vec3 iris = mix(uEye1, uEye0, smoothstep(0.16, 0.90, r)) * (0.58 + 0.88 * fib);
+          iris = mix(iris, uEye2, (1.0 - smoothstep(0.0, 0.13, abs(r - 0.34))) * 0.72);
+          iris *= 1.0 - 0.90 * smoothstep(0.76, 1.0, r);
+          float py = ip.y / 0.56, hw = mix(0.132, 0.044, uSlit) * sqrt(max(0.0, 1.0 - py * py)), pup = (1.0 - smoothstep(hw, hw + 0.026, abs(ip.x))) * step(abs(py), 1.0);
           float isIris = 1.0 - smoothstep(0.96, 1.04, r);
-          vec3 alb = mix(uSclera * (0.55 + 0.6 * vnoise(n.xy * 9.0)), iris, isIris) * (1.0 - pup);
-          float sock = smoothstep(0.0, 0.55, n.z) * mix(0.45, 1.0, smoothstep(0.70, -0.15, n.y));
-          vec3 c = alb * (vec3(2.6, 1.45, 0.78) * sunK * max(dot(N, SUN_DIR), 0.0) + vec3(0.34, 0.25, 0.38) + uStorm * max(dot(N, uStormDir), 0.0)) * sock;
-          c += iris * isIris * (1.0 - pup) * (0.45 + 1.5 * uGlow) * (0.4 + 0.6 * sock) + uEye1 * (1.0 - smoothstep(hw, hw + 0.22, abs(ip.x))) * isIris * (1.0 - pup) * 0.9 * uGlow;
+          vec3 alb = mix(uSclera * (0.50 + 0.55 * vnoise(n.xy * 9.0)), iris, isIris) * (1.0 - pup);
+          float sock = smoothstep(0.0, 0.52, n.z) * mix(0.48, 1.0, smoothstep(0.70, -0.15, n.y));
+          vec3 c = alb * (vec3(2.8, 1.55, 0.82) * sunK * max(dot(N, SUN_DIR), 0.0) + vec3(0.36, 0.28, 0.40) + uStorm * max(dot(N, uStormDir), 0.0)) * sock;
+          c += iris * isIris * (1.0 - pup) * (0.62 + 1.65 * uGlow) * (0.45 + 0.55 * sock) + uEye2 * (1.0 - smoothstep(hw, hw + 0.20, abs(ip.x))) * isIris * (1.0 - pup) * 0.85 * (0.35 + uGlow);
           vec3 R = reflect(-Vw, N); float F = 0.04 + 0.96 * pow(1.0 - max(dot(N, Vw), 0.0), 5.0);
-          float s1 = pow(max(dot(N, normalize(SUN_DIR + Vw)), 0.0), 320.0) * 3.2, s2 = pow(max(dot(N, normalize(normalize(vec3(-0.35, 0.86, 0.36)) + Vw)), 0.0), 70.0) * 2.4;
+          float s1 = pow(max(dot(N, normalize(SUN_DIR + Vw)), 0.0), 340.0) * 3.8, s2 = pow(max(dot(N, normalize(normalize(vec3(-0.35, 0.86, 0.36)) + Vw)), 0.0), 75.0) * 2.8;
           c += (vec3(1.0, 0.64, 0.38) * sunK * s1 + vec3(0.52, 0.50, 0.80) * s2) * sock
              + mix(vec3(0.50, 0.16, 0.20), vec3(0.20, 0.16, 0.42), smoothstep(0.0, 0.7, R.y)) * (0.10 + 1.2 * F) * smoothstep(-0.2, 0.3, R.y) * sock;
           // Keep the pupil legible under the map's bloom pass.
@@ -626,7 +626,7 @@ varying vec2 vQ;
       wetAge: { value: new Float32Array(NW).fill(99) }, wetK: { value: 0 }, wetH: { value: new THREE.Vector2() }, legW: { value: new THREE.Vector4() }, legP0: { value: new THREE.Vector3() }, legP1: { value: new THREE.Vector3() },
       wetMH: { value: new THREE.Vector3() }, wetMB: { value: new THREE.Vector3() } }, mats = [];
     const SC = sculpt();
-    const bodyMat = scaleMat('body', 44, 1 / 0.56, 0.56, pal, U), headMat = scaleMat('head', 30, 30 / 6.85, 0.38, pal, U), legMat = scaleMat('leg', 16, 16 / 6.85, 0.44, pal, U);
+    const bodyMat = scaleMat('body', 44, 1 / 0.56, 0.56, pal, U), headMat = scaleMat('head', 44, 44 / 6.85, 0.36, pal, U), legMat = scaleMat('leg', 32, 32 / 6.85, 0.42, pal, U);
     const ivoryMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.2, emissive: new THREE.Color(pal.ivoryEmis[0], pal.ivoryEmis[1], pal.ivoryEmis[2]) }); ivoryMat.envMapIntensity = pal.env;
     const antlerMat = hornMat(pal), finMat = frillMat(pal), mane = maneMat(pal, U, false), maneH = maneMat(pal, U, true);   // the dorsal crest (clumps placed by the motion side) and the head's own mane
     const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.0, side: THREE.DoubleSide, emissive: new THREE.Color(0, 0, 0) }); skinMat.envMapIntensity = pal.env;   // lids, frills, tongue
@@ -637,12 +637,13 @@ varying vec2 vQ;
       const pe = (ax / 0.46) ** 2 + ((y + 0.42) / 0.27) ** 2 + ((z - 0.90) / 1.62) ** 2;
       const inMouth = (ny < -0.5 && lip < 0.07 && z > -0.72) || pe < 1.04;
       const gold = Math.min(SC.brow(ax, y, z), SC.ridge(ax, y, z), SC.crest(ax, y, z)), sh = clamp(1 - sm(-0.03, 0.09, Math.min(gold, SC.zyg(ax, y, z))));   // the raised shield plates
-      mixc(pal.body, pal.deep, sm(0.40, 0.95, y) * 0.7, o); mix3(o, pal.crest, clamp(1 - sm(-0.04, 0.07, gold)) * 0.70); o[7] = sh;
+      mixc(pal.body, pal.deep, sm(0.38, 0.94, y) * 0.74, o); mix3(o, pal.crest, clamp(1 - sm(-0.04, 0.075, gold)) * 0.88); o[7] = sh;
       if (ny < -0.25 && z < -0.5) { const b = sm(-0.25, -0.7, ny); mix3(o, pal.belly, b); o[3] = b; }
       const skin = Math.max(sm(2.78, 2.98, z), 0.9 * sm(0.25, 0.13, Math.hypot(ax - NOS[0], y - NOS[1], z - NOS[2])), sm(0.12, 0.03, lip) * sm(-0.80, -0.55, z), sm(0.33, 0.25, dE)) * (1 - o[3]);
       mix3(o, pal.skin, skin); o[6] = skin; o[7] *= 1 - skin;
-      if (nh < 0.04) mix3(o, pal.pit, sm(0.04, -0.015, nh));
-      if (dE < RS + 0.006) mix3(o, pal.pit, 0.8);
+      if (lip < 0.095 && lip > 0.02 && z > -0.35 && !inMouth) mix3(o, pal.crest, 0.42 * sm(0.095, 0.045, lip));
+      if (nh < 0.048) mix3(o, pal.pit, sm(0.048, -0.012, nh));
+      if (dE < RS + 0.012) mix3(o, pal.pit, 0.94);
       if (inMouth) { const tl = Math.abs(ax - (z > UF[0] ? UF[1] * Math.sqrt(Math.max(0, 1 - ((z - UF[0]) / UF[2]) ** 2)) : xU(z))); mixc(pal.mouth, pal.gum, sm(0.16, 0.04, tl) * sm(0.10, 0.0, lip), o); o[3] = 0; o[4] = 1; o[6] = 0; o[7] = 0; }
       o[8] = sm(0.36, 0.04, lip) * sm(0.45, 1.3, z) * (1 - 0.55 * sm(2.5, 2.95, z));
       o[9] = sm(0.20, -0.02, SC.brow(ax, y, z));
@@ -679,10 +680,10 @@ varying vec2 vQ;
       tgPos.needsUpdate = true; tgNor.needsUpdate = true;
     }
     // eyes: ball, upper lid (blinks, squints), lower lid, all inside the sculpted socket
-    const eyeM = eyeMat(pal, U), lidCol = (c, t, o) => { mixc(pal.lid, pal.pit, t * 0.85, o); if (c) { o[0] *= 0.74; o[1] *= 0.74; o[2] *= 0.74; } }, gLidU = toned(lidShared(1), lidCol), gLidL = toned(lidShared(-1), lidCol), lids = [];
+    const eyeM = eyeMat(pal, U), lidCol = (c, t, o) => { mixc(pal.lid, pal.pit, t * 0.85, o); if (c) { o[0] *= 0.74; o[1] *= 0.74; o[2] *= 0.74; } }, gLidU = toned(lidShared(1), lidCol), gLidL = toned(lidShared(-1), lidCol), lids = [], eyeBalls = [];
     if (!share.eye) share.eye = new THREE.SphereGeometry(RE * HS, 28, 20);
     for (const sgn of [-1, 1]) { const eg = new THREE.Group(); eg.position.set(sgn * EYE[0] * HS, EYE[1] * HS, EYE[2] * HS); eg.lookAt(eg.position.clone().add(new THREE.Vector3(sgn * GAZE[0], GAZE[1], GAZE[2])));
-      const ball = new THREE.Mesh(share.eye, eyeM), lu = mk(gLidU, skinMat), ll = mk(gLidL, skinMat); ball.frustumCulled = false; lu.castShadow = ll.castShadow = false; eg.add(ball, lu, ll); group.add(eg); lids.push(lu, ll); }
+      const ball = new THREE.Mesh(share.eye, eyeM), lu = mk(gLidU, skinMat), ll = mk(gLidL, skinMat); ball.frustumCulled = false; lu.castShadow = ll.castShadow = false; eg.add(ball, lu, ll); group.add(eg); lids.push(lu, ll); eyeBalls.push(ball); }
     // throat glow (black until the breath)
     if (!share.throat) share.throat = new THREE.SphereGeometry(0.23 * HS, 14, 10);
     const throat = new THREE.Mesh(share.throat, new THREE.MeshBasicMaterial({ color: new THREE.Color(0, 0, 0), fog: false })); throat.position.set(0, -0.41 * HS, -0.70 * HS); group.add(throat);
@@ -700,13 +701,13 @@ varying vec2 vQ;
       for (let i = 0; i < n; i++) { const a = lerp(-0.80, Math.PI + 0.80, (i + r()) / n), ad = a + 0.22 * Math.sin(a * 7 + zz * 9), c = Math.cos(a), s = Math.sin(a);
         tuft(hl, c * 0.99 * rr, 0.10 + s * 0.79 * rr, zz, Math.cos(ad) * 0.60, Math.sin(ad) * 0.48 + 0.10, -0.66, lerp(l0, l1, r()) * (0.75 + 0.35 * Math.max(0, s)), (0.75 + r() * 0.7) * (zz > -0.6 ? 0.6 : 1)); } }
     for (const sgn of [-1, 1]) {
-      for (let i = 0; i < 16; i++) tuft(hl, sgn * (1.02 + r() * 0.16), -0.42 + r() * 0.70, -0.15 - r() * 0.60, sgn * 0.72, -0.30 + r() * 0.35, -0.78, 1.2 + r() * 1.2, 0.85);        // cheek ruff
-      for (let i = 0; i < 9; i++) { const u = 0.22 + 0.78 * i / 8, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;                                                     // eyebrows along the brow ridge
-        tuft(hl, sgn * (a * 0.20 + b * 0.68 + c * 1.08), a * 0.47 + b * 1.00 + c * 0.86 + 0.15, a * 1.22 + b * 0.66 - c * 0.42, sgn * (0.25 + 0.3 * u), 0.62, -0.72, 0.45 + 1.0 * u + 0.3 * r(), 0.50 + 0.2 * u); }
-      for (let i = 0; i < 7; i++) tuft(hl, sgn * (0.10 + 0.08 * r()), 0.86 - 0.02 * i, 0.30 - i * 0.20, sgn * 0.14, 0.78, -0.62, 0.9 + 0.16 * i + 0.4 * r(), 0.6);                    // crest between the antlers
-      for (let i = 0; i < 10; i++) { const z = lerp(1.35, -0.45, i / 9); tuft(jl, sgn * lerp(0.36, 0.60, i / 9), -0.74 - 0.03 * r(), z, sgn * 0.42, -0.60, -0.70, 0.55 + 0.085 * i + 0.3 * r(), 0.55); }   // fringe along the jaw line
+      for (let i = 0; i < 22; i++) tuft(hl, sgn * (1.02 + r() * 0.17), -0.44 + r() * 0.74, -0.14 - r() * 0.64, sgn * 0.74, -0.28 + r() * 0.36, -0.78, 1.35 + r() * 1.35, 0.88);        // cheek ruff
+      for (let i = 0; i < 13; i++) { const u = 0.18 + 0.82 * i / 12, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;                                                   // sculpted eyebrows along the brow ridge
+        tuft(hl, sgn * (a * 0.20 + b * 0.68 + c * 1.08), a * 0.47 + b * 1.00 + c * 0.86 + 0.16, a * 1.22 + b * 0.66 - c * 0.42, sgn * (0.28 + 0.32 * u), 0.66, -0.72, 0.58 + 1.18 * u + 0.35 * r(), 0.56 + 0.24 * u); }
+      for (let i = 0; i < 9; i++) tuft(hl, sgn * (0.10 + 0.08 * r()), 0.86 - 0.02 * i, 0.30 - i * 0.17, sgn * 0.14, 0.80, -0.62, 1.05 + 0.18 * i + 0.45 * r(), 0.64);                   // crest between the antlers
+      for (let i = 0; i < 14; i++) { const z = lerp(1.38, -0.48, i / 13); tuft(jl, sgn * lerp(0.36, 0.61, i / 13), -0.74 - 0.03 * r(), z, sgn * 0.44, -0.62, -0.70, 0.68 + 0.10 * i + 0.34 * r(), 0.60); }   // fringe along the jaw line
     }
-    for (let i = 0; i < 18; i++) tuft(jl, (r() - 0.5) * 0.46, -0.84 - 0.05 * r(), 1.25 + r() * 0.95, (r() - 0.5) * 0.34, -0.86, -0.50, 1.0 + r() * 1.2, 0.62);                           // chin beard
+    for (let i = 0; i < 26; i++) tuft(jl, (r() - 0.5) * 0.48, -0.84 - 0.06 * r(), 1.22 + r() * 1.00, (r() - 0.5) * 0.38, -0.88, -0.48, 1.15 + r() * 1.45, 0.68);                         // chin beard
     const bz = new THREE.Vector3(), bx = new THREE.Vector3(), bas = new THREE.Matrix4();
     const setLocks = (list, me) => list.forEach((m, i) => { dir.set(m.d[0], m.d[1], m.d[2]).normalize(); bz.set(-m.p[0] * 0.22 / HS, -m.p[1] * 0.22 / HS - 0.30, -1); bz.addScaledVector(dir, -bz.dot(dir)).normalize(); bx.crossVectors(dir, bz).normalize();
       bas.makeBasis(bx, dir, bz); d.position.set(m.p[0], m.p[1], m.p[2]); d.quaternion.setFromRotationMatrix(bas); d.scale.set(m.w, m.len, m.w); d.updateMatrix(); me.setMatrixAt(i, d.matrix); });
@@ -775,17 +776,37 @@ varying vec2 vQ;
       if (own && own.headAt) { own.headAt(t - 0.1, vA); own.headAt(t + 0.1, vB); own.headAt(t, v0); vD.subVectors(vA, vB); const sp = vD.length() / 0.2, A4 = U.air.value;
         if (sp > 0.5) { vD.normalize(); A4.x = vD.x; A4.y = vD.y; A4.z = vD.z; } A4.w = 0.75 * flow * sm(0.5, 4, sp);
         vT.copy(vA).add(vB).addScaledVector(v0, -2).multiplyScalar(-100); const al = vT.length(); U.lag.value.copy(vT).multiplyScalar(Math.min(0.75, al / 45) / (al || 1)); }
-      jawG.rotation.x = st.jaw * 0.66;
-      // expression: lip and brow follow the snarl, the nostrils breathe and flare, the lids squint and (rarely) blink
-      const bk = t / 4.7 + BO, bi = Math.floor(bk), bd = (bk - bi - (0.15 + 0.6 * hash1(bi))) * 4.7, blink = bd > 0 && bd < 0.26 ? sm(0, 0.08, bd) * (1 - sm(0.12, 0.26, bd)) * (1 - snarl) : 0;
-      U.expr.value.set(clamp(0.95 * st.charge + 0.45 * st.roar + 0.05 * Math.sin(t * 1.3)), clamp(st.charge + 0.35 * st.roar), clamp(0.22 + 0.22 * Math.sin(t * 1.9 + BO) + 0.8 * st.charge + 0.6 * st.roar), 0);
+      jawG.rotation.x = st.jaw * 0.92;
+      // expression: serene nostrils when closed; sharp snarl, flared nostrils & fierce squint on wide-open roar
+      const bk = t / 3.4 + BO, bi = Math.floor(bk), bLocal = (bk - bi - (0.14 + 0.52 * hash1(bi))) * 3.4;
+      const blinkA = bLocal > 0 && bLocal < 0.23 ? sm(0, 0.065, bLocal) * (1 - sm(0.11, 0.23, bLocal)) : 0;
+      const blinkB = hash1(bi + 19.3) > 0.62 && bLocal > 0.28 && bLocal < 0.49 ? sm(0.28, 0.34, bLocal) * (1 - sm(0.38, 0.49, bLocal)) : 0;
+      const blink = Math.max(blinkA, blinkB) * (1 - 0.65 * snarl);
+      const breathWave = 0.5 + 0.5 * Math.sin(t * 2.15 + BO);
+      U.expr.value.set(
+        clamp(0.05 + 0.95 * st.charge + 0.72 * st.roar + 0.08 * breathWave),
+        clamp(0.04 + st.charge + 0.62 * st.roar),
+        clamp(0.16 + 0.26 * breathWave + 0.85 * st.charge + 0.80 * st.roar),
+        0,
+      );
       const shut = Math.max(blink, clamp(st.lid || 0));                                                        // st.lid (optional, 0..1): the motion side holds the eyes shut (asleep on the spire)
-      for (let i = 0; i < lids.length; i += 2) { lids[i].rotation.set(lerp(rad(-36), rad(52), clamp(0.14 + 0.24 * snarl + shut)), 0, (i ? 1 : -1) * (0.30 + 0.12 * snarl) * (1 - shut)); lids[i + 1].rotation.x = -0.02 - 0.26 * snarl - 0.08 * shut; }
-      U.eye.value = Math.max(st.glow, st.charge); U.slit.value = clamp(0.25 + 0.75 * Math.max(st.charge, st.roar));
-      const fire = Math.max(st.roar, st.breath), F = pal.fire, C = pal.fireCharge;
-      throat.material.color.setRGB(F[0] * fire + C[0] * st.charge, F[1] * fire + C[1] * st.charge, F[2] * fire + C[2] * st.charge);
-      skinMat.emissive.setRGB(pal.flesh[0] * 0.03 * st.glow + pal.self[0] * 0.7, pal.flesh[1] * 0.03 * st.glow + pal.self[1] * 0.7, pal.flesh[2] * 0.03 * st.glow + pal.self[2] * 0.7);
-      tongueUpdate(clamp(1.1 * st.roar + 0.25 * st.breath + 0.4 * st.jaw), st.roar, t);
+      const squint = 0.06 * Math.sin(t * 1.25 + BO * 2);
+      for (let i = 0; i < lids.length; i += 2) {
+        lids[i].rotation.set(lerp(rad(-34), rad(54), clamp(0.10 + 0.34 * snarl + squint + shut)), 0, (i ? 1 : -1) * (0.28 + 0.16 * snarl) * (1 - shut));
+        lids[i + 1].rotation.x = -0.02 - 0.34 * snarl - 0.14 * shut - 0.04 * breathWave;
+      }
+      // Subtle living eyeball saccades & gaze tracking (never frozen straight ahead)
+      const lookX = clamp((st.eyeYaw || 0) * 0.46 + 0.16 * Math.sin(t * 0.83 + BO) + 0.06 * Math.sin(t * 2.71), -0.34, 0.34);
+      const lookY = clamp((st.eyePitch || 0) * 0.38 + 0.10 * Math.sin(t * 1.13 + BO * 1.7) + 0.04 * Math.cos(t * 2.2), -0.24, 0.24);
+      for (let i = 0; i < eyeBalls.length; i++) { eyeBalls[i].rotation.set(lookY, lookX, 0); }
+      const pupilWave = 0.5 + 0.5 * Math.sin(t * 1.6 + BO);
+      U.eye.value = Math.max(st.glow, st.charge) * (0.9 + 0.24 * pupilWave);
+      U.slit.value = clamp(0.14 + 0.22 * pupilWave + 0.78 * Math.max(st.charge, st.roar));
+      const fire = Math.max(st.roar, st.breath) * sm(0.08, 0.45, st.jaw), F = pal.fire, C = pal.fireCharge;
+      throat.material.color.setRGB(F[0] * fire * 0.65 + C[0] * st.charge * 0.55 * sm(0.05, 0.35, st.jaw), F[1] * fire * 0.65 + C[1] * st.charge * 0.55 * sm(0.05, 0.35, st.jaw), F[2] * fire * 0.65 + C[2] * st.charge * 0.55 * sm(0.05, 0.35, st.jaw));
+      skinMat.emissive.setRGB(pal.flesh[0] * 0.045 * st.glow + pal.self[0] * 0.7, pal.flesh[1] * 0.045 * st.glow + pal.self[1] * 0.7, pal.flesh[2] * 0.045 * st.glow + pal.self[2] * 0.7);
+      // Tucked flat inside when mouth is shut; arched & rippling boldly during wide-open roar
+      tongueUpdate(clamp(1.25 * st.roar + 0.35 * st.breath * sm(0.08, 0.35, st.jaw)), st.roar * 1.35, t);
       for (let i = 0; i < 2; i++) { const sgn = i ? -1 : 1, a = 0.62 + 0.45 * snarl + 0.05 * Math.sin(t * 2.3 + i) - 0.16 * flow; frills[i].rotation.y = -sgn * a; frills[i].rotation.z = sgn * 0.10 * snarl; }
       const s0 = st.s, hasPath = !!(own && own.pathAt), cam = G.camera.position, pxw = SH.pxk.value;
       for (const w of whisk) {

@@ -38,30 +38,149 @@ function makePearl() {
       void main() {
         vec2 p = vP;
         float d = length(p);
-        float a = atan(p.y, p.x);
-        float t = uTime * 1.4;
-        vec3 gold = vec3(1.52, .88, .27);
-        vec3 jade = vec3(.01, .72, .55);
-        float halo = exp(-6.5 * d*d);
-        float orbit = ring(d - .49, .003) * (.26 + .24 * cos(3.*a - t));
-        orbit += ring(d - .61, .002) * smoothstep(.28, .99, cos(a + t*.8));
-        float gilt = ring(d - .323, .01);
-        float gems = ring(length(p - .49 * vec2(cos(t), sin(t))), .023);
-        float pulse = ring(d - (.42 + .5 * (1. - uPulse)), .001) * uPulse;
-        vec3 col = jade * (.47 + uPulse) + gold * (orbit + gems + pulse);
-        float alpha = .58 * halo + orbit + gems + pulse;
-        vec2 q = p / .302;
-        float z = sqrt(max(0., 1. - dot(q, q)));
+        float a = d > 1e-4 ? atan(p.y, p.x) : 0.0;
+        float t = uTime * 1.15;
+
+        // Palette (linear HDR tuned for bloom balance)
+        vec3 goldBright = vec3(1.85, 1.24, 0.44);
+        vec3 goldDeep   = vec3(0.92, 0.50, 0.12);
+        vec3 jadeCore   = vec3(0.02, 0.78, 0.58);
+        vec3 jadeLight  = vec3(0.42, 1.18, 0.94);
+        vec3 ivory      = vec3(1.42, 1.28, 0.96);
+
+        // Helper for tilted 3D elliptical armillary orbit (front/back split)
+        // Returns vec2(intensity, frontMask)
+        float backAlpha = 0.0;
+        vec3 backCol = vec3(0.0);
+        float frontAlpha = 0.0;
+        vec3 frontCol = vec3(0.0);
+
+        for (int i = 0; i < 3; i++) {
+          float fi = float(i);
+          float tilt = fi == 0.0 ? (0.42 + 0.08 * sin(t * 0.4))
+                     : fi == 1.0 ? (-0.78 + 0.10 * cos(t * 0.35))
+                     : (1.18 + 0.06 * sin(t * 0.5));
+          float rx = fi == 0.0 ? 0.50 : fi == 1.0 ? 0.58 : 0.65;
+          float ry = fi == 0.0 ? 0.21 : fi == 1.0 ? 0.26 : 0.30;
+          float spin = fi == 0.0 ? t * 1.35 : fi == 1.0 ? -t * 0.92 : t * 0.62;
+          float cs = cos(tilt), sn = sin(tilt);
+          vec2 rp = vec2(cs * p.x + sn * p.y, -sn * p.x + cs * p.y);
+          float rpLen = length(rp);
+          vec2 safeRp = rpLen > 1e-4 ? rp : vec2(1e-4, 0.0);
+          float ed = length(vec2(rp.x / rx, rp.y / ry));
+          float approx = abs(ed - 1.0) * mix(ry, rx, abs(rp.x) / max(rpLen, 1e-4));
+          float lineW = fi == 0.0 ? 0.0055 : 0.0040;
+          float band = 1.0 - smoothstep(lineW, lineW + 0.011, approx);
+          float ea = atan(safeRp.y / ry, safeRp.x / rx);
+          float dash = 0.52 + 0.48 * sin(ea * (fi == 0.0 ? 2.0 : 3.0) - spin * 2.0);
+          float shimmer = band * (0.34 + 0.66 * dash);
+
+          // Comet gem riding each tilted orbit
+          float ga = spin + fi * 2.094;
+          vec2 gpos = vec2(rx * cos(ga), ry * sin(ga));
+          float gd = length(rp - gpos);
+          float gemCore = exp(-gd * gd * 1650.0);
+          float gemHalo = exp(-gd * gd * 180.0) * 0.42;
+          // Soft trailing wake behind each gem
+          float da = mod(ga - ea + 6.2831853, 6.2831853);
+          float trail = band * exp(-da * 2.4) * smoothstep(0.0, 0.05, da) * 0.92;
+
+          vec3 ringCol = mix(goldDeep, goldBright, dash * 0.8 + 0.2);
+          vec3 gemCol = fi == 1.0 ? mix(jadeLight, ivory, 0.55) : mix(goldBright, ivory, 0.48);
+
+          // Front vs back hemisphere relative to sphere equator (y < 0 is front for positive tilt)
+          float isFront = smoothstep(-0.025, 0.025, rp.y * (fi == 1.0 ? 1.0 : -1.0));
+          float gFront = smoothstep(-0.025, 0.025, gpos.y * (fi == 1.0 ? 1.0 : -1.0));
+
+          float rBack = shimmer * 0.52 * (1.0 - isFront) + trail * 0.55 * (1.0 - isFront);
+          float rFront = shimmer * (0.78 + 0.28 * uPulse) * isFront + trail * isFront;
+          float gBack = (gemCore + gemHalo) * 0.55 * (1.0 - gFront);
+          float gFrontAmt = (gemCore + gemHalo) * gFront;
+
+          backCol += ringCol * rBack + gemCol * gBack;
+          backAlpha += rBack + gBack;
+          frontCol += ringCol * rFront + gemCol * gFrontAmt;
+          frontAlpha += rFront + gFrontAmt;
+        }
+
+        // Soft ambient qi-mist corona & tap shockwave rings
+        float halo = exp(-5.4 * d * d) * 0.46 + exp(-14.0 * d * d) * 0.34;
+        float pulseA = ring(d - (0.38 + 0.52 * (1.0 - uPulse)), 0.004) * uPulse;
+        float pulseB = ring(d - (0.30 + 0.44 * (1.0 - uPulse)), 0.002) * uPulse * 0.65;
+        vec3 auraCol = mix(jadeCore, goldBright, 0.28 * (0.5 + 0.5 * sin(a * 4.0 - t))) * (0.48 + 0.72 * uPulse) * halo
+                     + goldBright * (pulseA + pulseB);
+
+        // Orbiting micro stardust sparks
+        float sparks = 0.0;
+        for (int k = 0; k < 6; k++) {
+          float fk = float(k);
+          float sa = fk * 1.0472 + t * (0.45 + 0.14 * mod(fk, 2.0));
+          float sr = 0.54 + 0.14 * sin(t * 0.8 + fk * 2.1);
+          vec2 sp = vec2(cos(sa), sin(sa)) * sr;
+          float sd = length(p - sp);
+          float tw = 0.45 + 0.55 * sin(t * 4.2 + fk * 3.7);
+          sparks += exp(-sd * sd * 3600.0) * tw;
+        }
+
+        // Volumetric translucent Hetian jade core with swirling qi & molten-gold heart
+        float coreR = 0.296;
+        vec2 q = p / coreR;
+        float q2 = dot(q, q);
+        float z = sqrt(max(0.0, 1.0 - q2));
         vec3 n = vec3(q, z);
-        float light = max(0., dot(n, normalize(vec3(-.45, .56, .72))));
-        float silk = sin(13.*q.y + 4.*sin(3.*q.x + t*.45) - 5.*z + t);
-        vec3 core = mix(vec3(.001, .032, .048), jade, light * (.58 + .19 * silk));
-        core += vec3(.26, .83, .64) * pow(1. - z, 2.) + jade * .47 * pow(max(0., -q.y), 2.);
-        core += vec3(1.7, 2., 1.94) * pow(light, 55.) + uPulse * .36;
-        float ball = 1. - smoothstep(.287, .312, d);
-        col = mix(col, core, ball) + gold * gilt;
-        alpha = clamp(alpha + ball + gilt, 0., 1.);
-        gl_FragColor = vec4(col, alpha * uFade);
+
+        // Parallax swirling cloud-qi nebula inside the sphere
+        vec2 inner = q * 1.35 - n.xy * 0.22;
+        float w1 = sin(inner.x * 4.2 + t * 0.9 + sin(inner.y * 3.8 - t * 0.7));
+        float w2 = cos(inner.y * 5.0 - t * 0.8 + sin(inner.x * 4.5 + t * 0.6));
+        float swirl = 0.5 + 0.5 * sin(w1 * 1.9 + w2 * 1.7 + z * 3.2 - t * 1.1);
+        float qi = smoothstep(0.28, 0.92, swirl);
+
+        // Breathing molten-gold inner star heart
+        float hd = length(q - vec2(-0.04, 0.05) + 0.03 * vec2(sin(t), cos(t * 1.3)));
+        float heartBeat = 0.88 + 0.22 * sin(t * 2.4) + 0.55 * uPulse;
+        float heart = exp(-hd * hd * 7.8) * heartBeat;
+        float heartStar = exp(-min(abs(q.x), abs(q.y)) * 18.0) * exp(-hd * 5.2) * 0.42 * heartBeat;
+
+        // Lighting: warm key + cool jade bounce + optical Fresnel + crisp double catch-light
+        vec3 keyDir = normalize(vec3(-0.48, 0.58, 0.66));
+        vec3 fillDir = normalize(vec3(0.62, -0.45, 0.64));
+        float keyL = max(0.0, dot(n, keyDir));
+        float fillL = max(0.0, dot(n, fillDir));
+        float fres = pow(max(1e-5, 1.0 - z), 2.35);
+
+        vec3 core = mix(vec3(0.004, 0.052, 0.068), jadeCore, 0.35 + 0.52 * keyL + 0.24 * qi);
+        core = mix(core, jadeLight, qi * (0.28 + 0.34 * z) + fillL * 0.24);
+        core += mix(goldBright, ivory, 0.32) * (heart * 0.82 + heartStar);
+        core += mix(jadeLight, goldBright, 0.34) * fres * 0.92;
+        // Double optical glass catch-lights
+        float spec1 = pow(max(1e-5, keyL), 72.0) * 1.95;
+        float spec2 = pow(max(1e-5, dot(n, normalize(vec3(0.55, 0.48, 0.68)))), 28.0) * 0.42;
+        core += ivory * spec1 + jadeLight * spec2 + uPulse * 0.32 * ivory;
+
+        float ball = 1.0 - smoothstep(coreR - 0.012, coreR + 0.010, d);
+
+        // Beaded gilded filigree bezel cradling the jade core
+        float bezelRing = ring(d - (coreR + 0.022), 0.009);
+        float fineRing  = ring(d - (coreR + 0.052), 0.003);
+        float beads = 0.0;
+        for (int b = 0; b < 12; b++) {
+          float ba = float(b) * 0.523599 + t * 0.22;
+          vec2 bp = vec2(cos(ba), sin(ba)) * (coreR + 0.022);
+          float bd = length(p - bp);
+          beads += exp(-bd * bd * 3400.0);
+        }
+        float gilt = bezelRing * 0.88 + fineRing * 0.55 + beads * 0.95;
+
+        // Composite: back halo/orbits -> jade sphere -> gilded bezel -> front orbits -> sparks
+        vec3 col = auraCol + backCol + ivory * sparks * 0.95;
+        float alpha = clamp(halo + pulseA + pulseB + backAlpha + sparks * 0.72, 0.0, 1.0);
+        col = mix(col, core, ball);
+        alpha = max(alpha, ball);
+        col += mix(goldDeep, goldBright, 0.72) * gilt + frontCol;
+        alpha = clamp(alpha + gilt * 0.85 + frontAlpha, 0.0, 1.0);
+
+        gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(3.0)), clamp(alpha * uFade, 0.0, 1.0));
       }
     `,
   });
@@ -256,7 +375,7 @@ export function createDragonPearl(
     u.value = THREE.MathUtils.damp(u.value, active ? 1 : 0, 7, dt);
     mesh.visible = enabled && u.value > 0.01;
     if (mesh.visible) {
-      const diameter = Math.min(116, dom.clientWidth * 0.24) * (0.72 + 0.28 * u.value);
+      const diameter = Math.min(138, dom.clientWidth * 0.26) * (0.74 + 0.26 * u.value);
       uniforms.uSize.value.set(diameter / dom.clientWidth, diameter / dom.clientHeight);
       uniforms.uPulse.value = Math.max(0, 1 - (now - pulse) / 0.7);
       uniforms.uTime.value = t;
