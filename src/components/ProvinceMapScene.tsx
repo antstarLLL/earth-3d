@@ -70,6 +70,7 @@ import { getTheme, type MapTheme, defaultThemeId } from "@/theme/mapThemes";
 import { disposeObject3D } from "@/utils/disposeThreeObject";
 import { getCityTone, PROVINCE_INTERACTION } from "@/lib/provincePalette";
 import { createCelestialStudioEnvMap } from "@/utils/studioEnvMap";
+import { createCinemaGradePass } from "@/utils/cinemaGradePass";
 import {
   createCartographicStage,
   type CartographicStageHandle,
@@ -1321,8 +1322,8 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(w, h);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.85;
+      renderer.toneMapping = THREE.AgXToneMapping;
+      renderer.toneMappingExposure = 1.02;
       renderer.setClearColor(0x050812, 1);
       rendererRef.current = renderer;
       container.appendChild(renderer.domElement);
@@ -1336,11 +1337,13 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
       });
       const composer = new EffectComposer(renderer, renderTarget);
       const renderPass = new RenderPass(scene, camera);
-      const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.15, 0.42, 0.94);
+      const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.44, 0.92);
       bloomPass.enabled = bloomEnabledRef.current;
+      const cinemaGrade = createCinemaGradePass(w, h);
       const outputPass = new OutputPass();
       composer.addPass(renderPass);
       composer.addPass(bloomPass);
+      composer.addPass(cinemaGrade.pass);
       composer.addPass(outputPass);
       composerRef.current = composer;
       bloomPassRef.current = bloomPass;
@@ -1418,6 +1421,7 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
           lastBadgeUpdateAtRef.current = now;
         }
 
+        cinemaGrade.update(timeSec, 0.22);
         composer.render();
         rafRef.current = requestAnimationFrame(render);
       };
@@ -1451,6 +1455,7 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
         renderer.setSize(rw, rh);
         composer.setSize(rw, rh);
         bloomPass.resolution.set(rw, rh);
+        cinemaGrade.setSize(rw, rh);
         camera.aspect = rw / rh;
         camera.zoom = Math.min(1, camera.aspect * .9);
         camera.updateProjectionMatrix();
@@ -1481,6 +1486,7 @@ const ProvinceMapScene = forwardRef<ProvinceMapSceneHandle, ProvinceMapSceneProp
         cityMap.clear();
         pickableMeshesRef.current = [];
         badgeAnchors.clear();
+        cinemaGrade.dispose();
         composer.dispose();
         renderTarget.dispose();
         renderer.renderLists.dispose();

@@ -37,7 +37,7 @@ import provinceMeta from "@/data/provinceMeta.json";
 import { travelArchive as travelPhotoStore, useArchiveVersion } from "@/lib/travelArchive";
 import type { AppMode, MapDisplayMode, ProvinceMeta } from "@/types/province";
 import { animateProvinceLift } from "@/utils/animationManager";
-import { createChinaProjection } from "@/utils/geoProjection";
+import { createChinaProjection, lngLatToXY } from "@/utils/geoProjection";
 import { createProvinceMeshes, type ProvinceFeature } from "@/utils/createProvinceMesh";
 import { createGeoJsonRasterMask, type GeoJsonRasterMask } from "@/utils/geojsonMask";
 import {
@@ -168,6 +168,7 @@ export type ChinaMapSceneHandle = {
   resetCamera: () => void;
   toggleTiltView: () => void;
   selectProvinceByName: (provinceName: string) => void;
+  frameTripRoute: (route: TripRouteResult) => void;
   dismissPearl: () => boolean;
 };
 
@@ -1865,6 +1866,50 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       resetCamera,
     ]);
 
+    const frameTripRoute = useCallback((route: TripRouteResult) => {
+      const camera = cameraRef.current;
+      const controls = controlsRef.current;
+      const projection = projectionRef.current ?? createChinaProjection();
+      if (!camera || !controls || !route.stops.length) return;
+
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const s of route.stops) {
+        const xy = lngLatToXY(projection, s.location.lng, s.location.lat);
+        if (!xy) continue;
+        minX = Math.min(minX, xy[0]);
+        maxX = Math.max(maxX, xy[0]);
+        minY = Math.min(minY, xy[1]);
+        maxY = Math.max(maxY, xy[1]);
+      }
+      if (!Number.isFinite(minX)) return;
+
+      const cx = (minX + maxX) * 0.5 + 0.35; // Slight right offset so right-hand planner panel doesn't cover route
+      const cy = (minY + maxY) * 0.5;
+      const span = Math.max(Math.hypot(maxX - minX, maxY - minY), 1.4);
+      const dist = THREE.MathUtils.clamp(span * 2.05 + 2.4, 4.2, 8.6);
+
+      gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(controls.target);
+      gsap.to(controls.target, {
+        x: cx,
+        y: cy,
+        z: 0.28,
+        duration: 1.05,
+        ease: "power3.out",
+      });
+      gsap.to(camera.position, {
+        x: cx,
+        y: cy - dist * 0.72,
+        z: dist * 0.74,
+        duration: 1.05,
+        ease: "power3.out",
+        onUpdate: () => controls.update(),
+      });
+    }, []);
+
     useImperativeHandle(
       ref,
       () => ({
@@ -1879,12 +1924,14 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         zoom: scale => controlsRef.current?.dollyIn(scale),
         toggleTiltView,
         selectProvinceByName,
+        frameTripRoute,
         dismissPearl: () => dragonLayerRef.current?.pearl.dismiss() ?? false,
       }),
       [
         bindProvinceInfoCard,
         enterChinaMode,
         exitChinaMode,
+        frameTripRoute,
         loadChinaProvinceGeoJSON,
         resetCamera,
         selectProvinceByName,

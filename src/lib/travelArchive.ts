@@ -1,7 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import catalogue from "@/data/travelPhotoStore.json";
 import {
+  exportLocalPhotoBackup,
   listLocalPhotoRecords,
+  parseLocalPhotoBackup,
   prepareLocalPhoto,
   readLocalPhoto,
   removeLocalPhoto,
@@ -197,6 +199,33 @@ async function deleteLocalPhoto(id: string) {
     updateCatalogue(records.filter((record) => record.id !== id));
     channel?.postMessage("changed");
   });
+}
+
+export async function downloadArchiveBackup(): Promise<number> {
+  await loadLocalPhotos();
+  const bundle = await exportLocalPhotoBackup();
+  const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `tiangshu-travel-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  return bundle.count;
+}
+
+export async function restoreArchiveBackup(file: File): Promise<{ imported: number; skipped: number }> {
+  await loadLocalPhotos();
+  const existingIds = new Set(records.map((r) => r.id));
+  const { accepted, skipped } = await parseLocalPhotoBackup(file, existingIds);
+  if (accepted.length) {
+    await enqueue(async () => {
+      await writeLocalPhotos(accepted);
+      updateCatalogue([...records, ...accepted.map(({ record }) => record)]);
+      channel?.postMessage("changed");
+    });
+  }
+  return { imported: accepted.length, skipped };
 }
 
 export const archive = {

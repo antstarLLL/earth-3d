@@ -165,3 +165,104 @@ export async function prepareLocalPhoto(file: File, placement: LocalPhotoPlaceme
     original,
   };
 }
+
+export type LocalPhotoBackupItem = LocalPhotoPlacement & {
+  id: string;
+  title: string;
+  fileName: string;
+  importedAt: number;
+  thumbnailDataUrl: string;
+  originalDataUrl: string;
+};
+
+export type LocalPhotoBackupBundle = {
+  schema: "tiangshu-travel-backup-v1";
+  exportedAt: string;
+  count: number;
+  items: LocalPhotoBackupItem[];
+};
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error ?? new Error("无法编码照片数据。"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
+  const res = await fetch(dataUrl);
+  return res.blob();
+}
+
+export async function exportLocalPhotoBackup(): Promise<LocalPhotoBackupBundle> {
+  const list = await listLocalPhotoRecords();
+  const items: LocalPhotoBackupItem[] = [];
+  for (const rec of list) {
+    const original = await readLocalPhoto(rec.id);
+    items.push({
+      id: rec.id,
+      title: rec.title,
+      fileName: rec.fileName,
+      province: rec.province,
+      provinceCode: rec.provinceCode,
+      city: rec.city,
+      cityCode: rec.cityCode,
+      date: rec.date,
+      importedAt: rec.importedAt,
+      thumbnailDataUrl: await blobToDataUrl(rec.thumbnail),
+      originalDataUrl: await blobToDataUrl(original),
+    });
+  }
+  return {
+    schema: "tiangshu-travel-backup-v1",
+    exportedAt: new Date().toISOString(),
+    count: items.length,
+    items,
+  };
+}
+
+export async function parseLocalPhotoBackup(
+  file: File,
+  existingIds: Set<string>,
+): Promise<{ accepted: PreparedLocalPhoto[]; skipped: number }> {
+  const text = await file.text();
+  const parsed = JSON.parse(text) as Partial<LocalPhotoBackupBundle>;
+  if (parsed?.schema !== "tiangshu-travel-backup-v1" || !Array.isArray(parsed.items)) {
+    throw new Error("备份文件格式不正确，请选择天枢导出的 JSON 备份。");
+  }
+
+  const accepted: PreparedLocalPhoto[] = [];
+  let skipped = 0;
+  for (const item of parsed.items) {
+    if (!item?.id || !item.originalDataUrl || !item.province || !item.city) {
+      skipped += 1;
+      continue;
+    }
+    if (existingIds.has(item.id)) {
+      skipped += 1;
+      continue;
+    }
+    const original = await dataUrlToBlob(item.originalDataUrl);
+    const thumbnail = item.thumbnailDataUrl
+      ? await dataUrlToBlob(item.thumbnailDataUrl)
+      : await createThumbnail(original);
+    accepted.push({
+      record: {
+        id: item.id,
+        title: item.title || item.fileName || "未命名照片",
+        fileName: item.fileName || `${item.id}.jpg`,
+        province: item.province,
+        provinceCode: item.provinceCode || "",
+        city: item.city,
+        cityCode: item.cityCode || "",
+        date: item.date || "",
+        importedAt: Number.isFinite(item.importedAt) ? item.importedAt : Date.now(),
+        thumbnail,
+      },
+      original,
+    });
+  }
+  return { accepted, skipped };
+}

@@ -1,8 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import originalCatalogue from "@/data/travelPhotoStore.json";
-import { travelArchive, useArchiveVersion } from "@/lib/travelArchive";
+import {
+  downloadArchiveBackup,
+  restoreArchiveBackup,
+  travelArchive,
+  useArchiveVersion,
+} from "@/lib/travelArchive";
 import { downloadTravelFootprintPoster } from "@/utils/posterGenerator";
 import { buildTravelJournal } from "@/utils/travelReview";
 import AtlasIcon from "./AtlasIcon";
@@ -42,7 +47,30 @@ export default function TravelSidebar({ onClose, onVisit, onReplay, onFilm, onPh
   const [query, setQuery] = useState("");
   const [annual, setAnnual] = useState(false);
   const [year, setYear] = useState<string>();
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
   const { visits, summary, reviews, route } = useTravelJournal();
+
+  const handleExportBackup = async () => {
+    try {
+      const count = await downloadArchiveBackup();
+      setBackupNotice(count > 0 ? `已导出 ${count} 张本机照片备份` : "已导出空备份（当前仅含示例记录）");
+    } catch (err) {
+      setBackupNotice(err instanceof Error ? err.message : "备份导出失败");
+    }
+  };
+
+  const handleImportBackup = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const { imported, skipped } = await restoreArchiveBackup(file);
+      setBackupNotice(`恢复完成：导入 ${imported} 张${skipped ? `，跳过 ${skipped} 张` : ""}`);
+    } catch (err) {
+      setBackupNotice(err instanceof Error ? err.message : "备份导入失败");
+    } finally {
+      if (backupInputRef.current) backupInputRef.current.value = "";
+    }
+  };
   const review = reviews.find(review => review.year === year) ?? reviews[0];
   const lightRoute = annual ? review?.stops.map(stop => stop.provinceName) ?? [] : route;
   const search = query.trim();
@@ -97,5 +125,63 @@ export default function TravelSidebar({ onClose, onVisit, onReplay, onFilm, onPh
       <button onClick={onFilm}><AtlasIcon name="film" />回忆电影</button>
       <button disabled={!summary.visitCount} onClick={exportPoster}><AtlasIcon name="download" />足迹海报</button>
     </footer>
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 8,
+        padding: "9px 16px 12px",
+        borderTop: "1px solid rgba(34, 62, 58, 0.12)",
+        background: "rgba(34, 62, 58, 0.03)",
+        fontSize: 11,
+        color: "#3a5550",
+      }}
+    >
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 500 }}>
+        {backupNotice ?? "本机档案备份（JSON）"}
+      </span>
+      <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+        <button
+          type="button"
+          onClick={() => void handleExportBackup()}
+          style={{
+            padding: "4px 10px",
+            borderRadius: 6,
+            border: "1px solid rgba(25, 118, 98, 0.36)",
+            background: "rgba(25, 118, 98, 0.10)",
+            color: "#156352",
+            fontWeight: 600,
+            cursor: "pointer",
+            fontSize: 11,
+          }}
+        >
+          导出
+        </button>
+        <button
+          type="button"
+          onClick={() => backupInputRef.current?.click()}
+          style={{
+            padding: "4px 10px",
+            borderRadius: 6,
+            border: "1px solid rgba(168, 112, 32, 0.36)",
+            background: "rgba(186, 128, 38, 0.11)",
+            color: "#8a5a12",
+            fontWeight: 600,
+            cursor: "pointer",
+            fontSize: 11,
+          }}
+        >
+          恢复
+        </button>
+        <input
+          ref={backupInputRef}
+          type="file"
+          accept="application/json,.json"
+          style={{ display: "none" }}
+          onChange={(e) => void handleImportBackup(e.target.files?.[0])}
+        />
+      </div>
+    </div>
   </aside>;
 }

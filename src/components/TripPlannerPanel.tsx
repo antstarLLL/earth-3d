@@ -15,6 +15,7 @@ type TripPlannerPanelProps = {
   activeRoute: TripRouteResult | null;
   onClose: () => void;
   onRouteChange: (route: TripRouteResult | null) => void;
+  onFocusRoute?: (route: TripRouteResult) => void;
 };
 
 function formatDuration(min: number): string {
@@ -29,6 +30,7 @@ export default function TripPlannerPanel({
   activeRoute,
   onClose,
   onRouteChange,
+  onFocusRoute,
 }: TripPlannerPanelProps) {
   const [origin, setOrigin] = useState("成都");
   const [waypoints, setWaypoints] = useState("九寨沟");
@@ -53,7 +55,9 @@ export default function TripPlannerPanel({
         setLoading(false);
         return;
       }
-      onRouteChange(data as TripRouteResult);
+      const routeResult = data as TripRouteResult;
+      onRouteChange(routeResult);
+      onFocusRoute?.(routeResult);
 
       // Fetch destination scenic & food POIs in parallel
       const poiRes = await fetch(`/api/map/poi?city=${encodeURIComponent(d)}`);
@@ -220,21 +224,40 @@ export default function TripPlannerPanel({
           {loading ? "规划中…" : "生成 3D 路线"}
         </button>
         {activeRoute && (
-          <button
-            type="button"
-            onClick={handleClear}
-            style={{
-              padding: "8px 12px",
-              fontSize: 12,
-              borderRadius: 10,
-              border: "1px solid rgba(255,255,255,0.16)",
-              background: "rgba(255,255,255,0.05)",
-              color: "#d4e3e1",
-              cursor: "pointer",
-            }}
-          >
-            清除
-          </button>
+          <>
+            {onFocusRoute && (
+              <button
+                type="button"
+                onClick={() => onFocusRoute(activeRoute)}
+                style={{
+                  padding: "8px 10px",
+                  fontSize: 12,
+                  borderRadius: 10,
+                  border: "1px solid rgba(110, 224, 200, 0.36)",
+                  background: "rgba(110, 224, 200, 0.12)",
+                  color: "#baffef",
+                  cursor: "pointer",
+                }}
+              >
+                聚焦
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleClear}
+              style={{
+                padding: "8px 10px",
+                fontSize: 12,
+                borderRadius: 10,
+                border: "1px solid rgba(255,255,255,0.16)",
+                background: "rgba(255,255,255,0.05)",
+                color: "#d4e3e1",
+                cursor: "pointer",
+              }}
+            >
+              清除
+            </button>
+          </>
         )}
       </div>
 

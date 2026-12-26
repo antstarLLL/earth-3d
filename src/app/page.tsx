@@ -595,6 +595,7 @@ export default function Home() {
                 activeRoute={tripRoute}
                 onClose={() => setTripPlannerOpen(false)}
                 onRouteChange={setTripRoute}
+                onFocusRoute={(route) => chinaMapRef.current?.frameTripRoute(route)}
               />
             )}
             {!playing && <nav className="atlas-rail" aria-label="地图工具">
