@@ -14,11 +14,11 @@ export function createCelestialStudioEnvMap(
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color(0x070b16);
 
-  // Overhead warm champagne softbox
+  // Overhead warm champagne softbox (richer AgX key specular strip)
   const keyPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 9),
+    new THREE.PlaneGeometry(15, 10),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0xffe8c2).multiplyScalar(1.25),
+      color: new THREE.Color(0xffecd0).multiplyScalar(1.65),
       side: THREE.DoubleSide,
     }),
   );
@@ -26,11 +26,23 @@ export function createCelestialStudioEnvMap(
   keyPanel.lookAt(0, 0, 0);
   envScene.add(keyPanel);
 
+  // Pinpoint molten-gold sun disc for crisp specular glints on dragon horns, scales & jade bevels
+  const sunDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(1.65, 32),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0xfff4d8).multiplyScalar(3.4),
+      side: THREE.DoubleSide,
+    }),
+  );
+  sunDisc.position.set(-6.5, 6.2, 8.8);
+  sunDisc.lookAt(0, 0, 0);
+  envScene.add(sunDisc);
+
   // Cool glacial cerulean rim strip
   const rimPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(16, 4),
+    new THREE.PlaneGeometry(18, 4.5),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0x76d8f2).multiplyScalar(1.05),
+      color: new THREE.Color(0x7ae2f8).multiplyScalar(1.35),
       side: THREE.DoubleSide,
     }),
   );
@@ -42,7 +54,7 @@ export function createCelestialStudioEnvMap(
   const bouncePanel = new THREE.Mesh(
     new THREE.PlaneGeometry(18, 12),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0x285a68).multiplyScalar(0.65),
+      color: new THREE.Color(0x286e7a).multiplyScalar(0.85),
       side: THREE.DoubleSide,
     }),
   );
@@ -54,7 +66,7 @@ export function createCelestialStudioEnvMap(
   const accentRing = new THREE.Mesh(
     new THREE.RingGeometry(4.5, 5.2, 48),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0xf2c982).multiplyScalar(0.9),
+      color: new THREE.Color(0xf6cf86).multiplyScalar(1.25),
       side: THREE.DoubleSide,
     }),
   );

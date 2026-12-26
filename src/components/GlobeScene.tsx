@@ -462,10 +462,10 @@ const GlobeScene = forwardRef<GlobeSceneHandle, GlobeSceneProps>(function GlobeS
       controls.minDistance = 135;
       controls.maxDistance = 460;
 
-      // Configure ACES filmic tone mapping for silky museum-grade contrast
+      // Configure AgX filmic tone mapping (Blender 4.x color science) for smooth highlight roll-off
       const renderer = globe.renderer();
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.96;
+      renderer.toneMapping = THREE.AgXToneMapping;
+      renderer.toneMappingExposure = 1.06;
 
       // Start framed gracefully toward East Asia with full view of the 3D horological armillary & moon
       globe.pointOfView({ lat: 24, lng: 104, altitude: 2.42 });

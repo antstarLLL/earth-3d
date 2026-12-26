@@ -191,25 +191,25 @@ const TOP_FRAGMENT = /* glsl */ `
     float gy = (topo.b - 0.5) * 2.0;
     float slope = topo.a;
 
-    // Reconstruct per-pixel sculpted 3D terrain normal!
-    vec3 reliefN = normalize(vec3(-gx * 1.15, -gy * 1.15, 1.0));
-    vec3 N = normalize(mix(vWorldNormal, reliefN, 0.82));
+    // Reconstruct per-pixel sculpted 3D terrain normal with museum carving sharpness!
+    vec3 reliefN = normalize(vec3(-gx * 1.42, -gy * 1.42, 1.0));
+    vec3 N = normalize(mix(vWorldNormal, reliefN, 0.86));
     vec3 V = normalize(cameraPosition - vWorldPos);
 
-    // Classic Swiss-cartography NW studio key light + subtle SE warm bounce (prevents specular glare into southern camera)
+    // Classic Swiss-cartography NW studio key light + SE warm jade bounce
     vec3 L1 = normalize(vec3(-0.52, 0.54, 0.66));
     vec3 L2 = normalize(vec3(0.58, -0.42, 0.56));
     float diff1 = max(dot(N, L1), 0.0);
     float diff2 = max(dot(N, L2), 0.0);
 
     // mineralLandscapeColor is authored in sRGB -> convert to Linear; uRegionTint is already Linear from THREE.Color
-    vec3 landscape = pow(mineralLandscapeColor(elev, slope), vec3(2.2));
-    vec3 regionLin = uRegionTint * 0.70;
-    vec3 pigment = mix(landscape, regionLin * (0.56 + elev * 0.24), 0.32);
+    vec3 landscape = pow(max(mineralLandscapeColor(elev, slope), vec3(1e-5)), vec3(2.2));
+    vec3 regionLin = uRegionTint * 0.72;
+    vec3 pigment = mix(landscape, regionLin * (0.56 + elev * 0.24), 0.30);
     pigment = seasonalColor(pigment, elev, slope, vLocalXY);
 
     // Tactile porcelain / mineral silk micro-grain
-    float grain = (hash12(floor(vLocalXY * 140.0)) - 0.5) * 0.015;
+    float grain = (hash12(floor(vLocalXY * 140.0)) - 0.5) * 0.014;
     pigment = max(pigment + grain, vec3(0.0));
 
     // Fine anti-aliased watchmaker topographic contour lines via fwidth()
@@ -225,23 +225,32 @@ const TOP_FRAGMENT = /* glsl */ `
     vec2 gratDist = abs(fract(gratCoord - 0.5) - 0.5) / max(fwidth(gratCoord), 0.001);
     float gratLine = 1.0 - min(min(gratDist.x, gratDist.y), 1.0);
 
-    // Refined studio hillshade contrast (deep shadow valleys, crisp sunlit ridges)
-    float refinedShade = 0.28 + diff1 * 0.72 + diff2 * 0.20;
-    refinedShade *= (1.0 - slope * 0.18);
+    // Refined studio hillshade contrast + valley cavity AO (deepens basins & mountain creases)
+    float cavityAO = mix(0.76, 1.04, smoothstep(0.05, 0.72, elev)) * (1.0 - slope * 0.24);
+    float refinedShade = (0.24 + diff1 * 0.78 + diff2 * 0.22) * cavityAO;
     vec3 col = pigment * refinedShade;
 
-    // Etch subtle dark contour grooves & understated warm gold ridge hairlines
-    vec3 goldLin = vec3(0.76, 0.54, 0.22);
-    col = mix(col, col * 0.68, minorLine * 0.28);
-    col = mix(col, goldLin, majorLine * (0.14 + uVisited * 0.08 + uHover * 0.14));
-    col += vec3(0.14, 0.28, 0.36) * gratLine * 0.05;
+    // Translucent carved Hetian jade subsurface scattering (SSS) bleeding through ridges
+    vec3 sssDir = normalize(L1 + N * 0.42);
+    float sssBack = pow(max(1e-5, clamp(dot(V, -sssDir), 0.0, 1.0)), 2.6);
+    float sssWrap = clamp((dot(N, L1) + 0.45) / 1.45, 0.0, 1.0);
+    vec3 jadeSSS = mix(vec3(0.04, 0.34, 0.32), vec3(0.24, 0.52, 0.44), elev);
+    col += jadeSSS * (sssBack * 0.22 + sssWrap * slope * 0.14) * (0.45 + elev * 0.55);
 
-    // Subtle ceramic clearcoat specular highlight & grazing Fresnel sheen
+    // Etch subtle dark contour grooves & understated warm gold ridge hairlines
+    vec3 goldLin = vec3(0.84, 0.60, 0.24);
+    col = mix(col, col * 0.64, minorLine * 0.30);
+    col = mix(col, goldLin, majorLine * (0.16 + uVisited * 0.09 + uHover * 0.14));
+    col += vec3(0.14, 0.30, 0.38) * gratLine * 0.048;
+
+    // Dual-lobe porcelain lacquer clearcoat specular + grazing jade-gold Fresnel sheen
     vec3 H = normalize(L1 + V);
-    float spec = pow(max(dot(N, H), 0.0), 52.0) * (0.08 + elev * 0.06);
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
-    col += vec3(0.76, 0.66, 0.48) * spec;
-    col += mix(vec3(0.14, 0.42, 0.54), goldLin, uVisited * 0.6 + uSelected * 0.4) * fresnel * 0.14;
+    float ndh = max(dot(N, H), 0.0);
+    float specBroad = pow(max(1e-5, ndh), 20.0) * (0.045 + elev * 0.04);
+    float specCoat = pow(max(1e-5, ndh), 96.0) * (0.14 + elev * 0.09);
+    float fresnel = pow(max(1e-5, 1.0 - max(dot(N, V), 0.0)), 3.2);
+    col += vec3(0.82, 0.72, 0.52) * (specBroad + specCoat);
+    col += mix(vec3(0.16, 0.48, 0.58), goldLin, uVisited * 0.62 + uSelected * 0.38) * fresnel * 0.18;
 
     // Visited province: subtle "金缮/描金" gold-leaf warmth without blowing out
     if (uVisited > 0.5) {
@@ -258,8 +267,9 @@ const TOP_FRAGMENT = /* glsl */ `
 
     col = lightSurface(col, vLocalXY);
 
-    // Restrained hover & selection liquid-gold shimmer
-    float sweepWave = exp(-pow(fract((vLocalXY.x * 0.38 - vLocalXY.y * 0.24) - uTime * 0.42) - 0.5, 2.0) * 28.0);
+    // Restrained hover & selection liquid-gold shimmer (NaN-safe squared distance)
+    float sw = fract((vLocalXY.x * 0.38 - vLocalXY.y * 0.24) - uTime * 0.42) - 0.5;
+    float sweepWave = exp(-sw * sw * 28.0);
     if (uHover > 0.01) {
       col = mix(col, col * 1.22 + vec3(0.08, 0.24, 0.32), uHover * 0.68);
       col += vec3(0.75, 0.58, 0.28) * sweepWave * uHover * 0.16;
@@ -315,27 +325,28 @@ const SIDE_FRAGMENT = /* glsl */ `
     vec3 V = normalize(cameraPosition - vWorldPos);
     vec3 L = normalize(vec3(0.55, -0.65, 0.52));
 
-    float ndl = 0.48 + 0.52 * max(dot(N, L), 0.0);
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+    float ndl = 0.44 + 0.56 * max(dot(N, L), 0.0);
+    float fresnel = pow(max(1e-5, 1.0 - max(dot(N, V), 0.0)), 2.4);
 
-    // Architectural obsidian-to-jade layered crystal gradient (uBaseColor/uAccentColor are already Linear from THREE.Color)
-    vec3 plinthBase = vec3(0.008, 0.014, 0.028);
-    vec3 baseLin = uBaseColor * 0.66;
-    vec3 accentLin = uAccentColor * 0.72;
-    vec3 wallCol = mix(plinthBase, baseLin, smoothstep(0.0, 0.88, vHeightNorm));
+    // Architectural obsidian-to-translucent-jade crystal wall gradient
+    vec3 plinthBase = vec3(0.006, 0.012, 0.024);
+    vec3 baseLin = uBaseColor * 0.72;
+    vec3 accentLin = uAccentColor * 0.80;
+    vec3 wallCol = mix(plinthBase, baseLin, smoothstep(0.0, 0.86, vHeightNorm));
 
-    // Delicate architectural glass strata grooves along the vertical slab edge
-    float strata = smoothstep(0.86, 0.98, abs(sin(vHeightNorm * 18.84955)));
-    wallCol += accentLin * strata * 0.07;
+    // Delicate architectural glass strata grooves + internal jade backlit translucency
+    float strata = smoothstep(0.85, 0.98, abs(sin(vHeightNorm * 18.84955)));
+    float innerGlow = smoothstep(0.18, 0.88, vHeightNorm) * (1.0 - smoothstep(0.88, 1.0, vHeightNorm));
+    wallCol += accentLin * (strata * 0.09 + innerGlow * 0.11);
 
-    // Subtle gilded chamfer rim right at the top shoulder
-    float topBevel = smoothstep(0.84, 0.99, vHeightNorm);
+    // Crisp gilded chamfer rim right at the top shoulder
+    float topBevel = smoothstep(0.85, 0.995, vHeightNorm);
     vec3 bevelCol = mix(
       accentLin,
-      vec3(0.76, 0.54, 0.22),
-      clamp(uVisited * 0.65 + uSelected + uHover * 0.5, 0.0, 1.0)
+      vec3(0.86, 0.62, 0.26),
+      clamp(0.28 + uVisited * 0.52 + uSelected + uHover * 0.45, 0.0, 1.0)
     );
-    wallCol = wallCol * ndl + bevelCol * topBevel * 0.28 + accentLin * fresnel * 0.1;
+    wallCol = wallCol * ndl + bevelCol * topBevel * 0.36 + accentLin * fresnel * 0.16;
 
     if (uPhotoMode > 0.5 && uVisited < 0.5) {
       wallCol = mix(plinthBase, vec3(0.02, 0.032, 0.055), vHeightNorm * 0.6);

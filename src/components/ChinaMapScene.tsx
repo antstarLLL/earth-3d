@@ -52,6 +52,8 @@ import {
 } from "@/utils/chinaMajorRivers";
 import { createChinaDragonLayer, type ChinaDragonLayerHandle } from "@/utils/chinaDragonLayer";
 import { createTripRouteLayer, type TripRouteLayerHandle } from "@/utils/tripRouteLayer";
+import { createCinemaGradePass } from "@/utils/cinemaGradePass";
+import { createCelestialGodRays } from "@/utils/celestialGodRays";
 import type { TripRouteResult } from "@/lib/mapProvider";
 import { parseJpegExifGps } from "@/utils/exifGpsParser";
 import { animateGroupVisibility, setGroupOpacity } from "@/utils/transitionManager";
@@ -1918,8 +1920,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(w, h);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.85;
+      renderer.toneMapping = THREE.AgXToneMapping;
+      renderer.toneMappingExposure = 1.02;
       renderer.setClearColor(0x050812, 1);
       rendererRef.current = renderer;
       container.appendChild(renderer.domElement);
@@ -1936,11 +1938,13 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       });
       const composer = new EffectComposer(renderer, renderTarget);
       const renderPass = new RenderPass(scene, camera);
-      const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.15, 0.42, 0.94);
+      const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.44, 0.92);
       bloomPass.enabled = bloomEnabledRef.current;
+      const cinemaGrade = createCinemaGradePass(w, h);
       const outputPass = new OutputPass();
       composer.addPass(renderPass);
       composer.addPass(bloomPass);
+      composer.addPass(cinemaGrade.pass);
       composer.addPass(outputPass);
       composerRef.current = composer;
       bloomPassRef.current = bloomPass;
@@ -1971,12 +1975,13 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
       });
       controlsRef.current = controls;
 
-      // Obsidian nebula sky dome
+      // Obsidian nebula sky dome + subtle cinematic volumetric god-rays
       const air = atmosphere.current;
       const backdropDome = createObsidianBackdropDome(seasonWeights.current, air);
+      const godRays = createCelestialGodRays(seasonWeights.current, air);
       const weather = createSeasonWeather(air.particles, air.wind, air.measuredWind);
       const windField = createWindField();
-      scene.add(backdropDome, weather);
+      scene.add(backdropDome, godRays.mesh, weather);
 
       // Studio three-point celestial lighting (restrained luxury museum contrast)
       const ambient = new THREE.AmbientLight(0xdce8ff, 0.36);
@@ -2128,6 +2133,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
           dragonTime += dt;
           dragonLayer.update(dragonTime, null, tour, !!visiting);
           tripRouteLayerRef.current?.update(timeSec);
+          godRays.update(timeSec);
+          cinemaGrade.update(timeSec, film || flight ? 0.12 : 0.24);
           updateLandmarks(timeSec, !!flight);
           const topShaders = provinceTopShadersRef.current;
           for (let i = 0; i < topShaders.length; i += 1) {
@@ -2168,6 +2175,7 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         renderer.setSize(rw, rh);
         composer.setSize(rw, rh);
         bloomPass.resolution.set(rw, rh);
+        cinemaGrade.setSize(rw, rh);
         camera.aspect = rw / rh;
         camera.zoom = mapZoom(camera.aspect);
         camera.updateProjectionMatrix();
@@ -2225,6 +2233,8 @@ const ChinaMapScene = forwardRef<ChinaMapSceneHandle, ChinaMapSceneProps>(
         dragonLayerRef.current = null;
         tripRouteLayerRef.current?.dispose();
         tripRouteLayerRef.current = null;
+        godRays.dispose();
+        cinemaGrade.dispose();
         topoDataMapRef.current = null;
         chinaMaskRef.current = null;
         provinceTopShadersRef.current = [];
